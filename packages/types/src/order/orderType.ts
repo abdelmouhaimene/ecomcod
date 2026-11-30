@@ -35,12 +35,27 @@ export interface AppliedOfferPayload {
     selections: AppliedOfferSelectionPayload[];
 }
 
+/**
+ * Delivery chosen by the customer among the shipping quotes. The API prices
+ * it again with the carrier: clients never send a shipping amount for web orders.
+ */
+export interface OrderShippingPayload {
+    carrierCode: string;
+    deliveryType: 'HOME' | 'STOP_DESK';
+    /** Required for STOP_DESK: an agency id from the quote's `stopDesks`. */
+    stopDeskId?: string | null;
+}
+
 export interface OrderPayload {
     source: OrderSource;
     /** Regular paid units not already covered by an applied offer. */
     items: OrderItemPayload[];
     offers?: AppliedOfferPayload[];
+    /** Full name; derived from first + last name when those are sent. */
     customerName?: string | null;
+    /** Required for web orders (carriers need them separately). */
+    customerFirstName?: string | null;
+    customerLastName?: string | null;
     customerEmail?: string | null;
     /** Normalized Algerian mobile number, e.g. `0555123456`. */
     customerPhone?: string | null;
@@ -49,7 +64,12 @@ export interface OrderPayload {
     communeCode?: string | null;
     communeName?: string | null;
     notes?: string | null;
-    /** Base shipping cost before free-shipping offers; defaults to 0. */
+    /** Required for web orders; priced by the API through the shipping service. */
+    shipping?: OrderShippingPayload | null;
+    /**
+     * POS only: manual shipping cost before free-shipping offers (defaults to 0).
+     * Ignored for web orders, whose cost comes from the chosen carrier.
+     */
     baseShippingCost?: number;
     taxAmount?: number;
 }
@@ -76,6 +96,8 @@ export interface PublicOrder<TDate = string> {
     source: OrderSource;
     status: OrderStatus;
     customerName: string | null;
+    customerFirstName: string | null;
+    customerLastName: string | null;
     customerEmail: string | null;
     customerPhone: string | null;
     wilayaCode: string | null;
@@ -90,6 +112,12 @@ export interface PublicOrder<TDate = string> {
     taxAmount: number;
     total: number;
     freeShipping: boolean;
+    /** Delivery chosen at checkout (null for POS orders). */
+    shippingCarrierCode: string | null;
+    shippingCarrierName: string | null;
+    deliveryType: 'HOME' | 'STOP_DESK' | null;
+    stopDeskId: string | null;
+    stopDeskName: string | null;
     items: PublicOrderItem<TDate>[];
     createdAt: TDate;
     updatedAt: TDate;

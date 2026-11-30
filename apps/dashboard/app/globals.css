@@ -2104,3 +2104,96 @@ textarea.field-input {
 .text-link:hover {
     opacity: 0.8;
 }
+
+
+/* Shipping companies */
+.ship-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.ship-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ship-card-title {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ship-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.ship-meta {
+    color: var(--muted);
+    font-size: 0.72rem;
+}
+
+.ship-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.ship-inline {
+    display: flex;
+    gap: 8px;
+}
+
+.ship-inline .field-input {
+    flex: 1;
+    min-inline-size: 0;
+}
+
+.ship-matches {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.ship-matches .table-scroll {
+    inline-size: 100%;
+}
+
+.ship-upcoming-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block-start: 10px;
+    list-style: none;
+    padding: 0;
+}
+
+.ship-quote-form {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 14px;
+    margin-block: 16px;
+}
+
+.ship-desk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-block-start: 6px;
+    padding-inline-start: 16px;
+    font-size: 0.75rem;
+}
+
+@media (max-width: 760px) {
+    .ship-quote-form {
+        grid-template-columns: 1fr;
+    }
+}

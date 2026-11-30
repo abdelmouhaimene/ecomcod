@@ -15,3 +15,4 @@ export * from './stock/stockType.js';
 export * from './offer/offerType.js';
 export * from './order/orderType.js';
 export * from './policy/policyType.js';
+export * from './shipping/shippingType.js';

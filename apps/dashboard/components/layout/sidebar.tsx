@@ -97,6 +97,17 @@ const navItems: NavItem[] = [
         ),
     },
     {
+        href: '/shipping',
+        labelKey: 'navShipping',
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 6.5h11v9H3zM14 9.5h4l3 3v3h-7z" />
+                <circle cx="7" cy="17.5" r="1.8" />
+                <circle cx="17" cy="17.5" r="1.8" />
+            </svg>
+        ),
+    },
+    {
         href: '/faq',
         labelKey: 'navFaq',
         icon: (

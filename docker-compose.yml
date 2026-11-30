@@ -58,10 +58,43 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - REDIS_PASSWORD=${REDIS_PASSWORD:-redis_secret}
+      - SHIPPING_URL=http://shipping:3003/v1
+      - SHIPPING_INTERNAL_API_KEY=${SHIPPING_INTERNAL_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+    networks:
+      - ecomcod-network
+
+  shipping:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: shipping
+      target: runner-nestjs
+    container_name: ecomcod-shipping
+    restart: always
+    # Internal service: only the API calls it. Expose 3003 publicly (behind a
+    # reverse proxy) only for the /v1/webhooks/* routes carriers call.
+    ports:
+      - "3003:3003"
+    environment:
+      - NODE_ENV=production
+      - PORT=3003
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432
+      - DATABASE_USER=${DATABASE_USER:-ecomcod}
+      - DATABASE_PASSWORD=${DATABASE_PASSWORD:-ecomcod_secret}
+      - DATABASE_NAME=${DATABASE_NAME:-ecomcod_db}
+      - INTERNAL_API_KEY=${SHIPPING_INTERNAL_API_KEY:-}
+      - CREDENTIALS_ENCRYPTION_KEY=${SHIPPING_CREDENTIALS_KEY:-}
+      - PUBLIC_BASE_URL=${SHIPPING_PUBLIC_URL:-http://localhost:3003}
+      - API_EVENTS_URL=http://api:3002/v1/internal/shipping/events
+    depends_on:
+      postgres:
         condition: service_healthy
     networks:
       - ecomcod-network

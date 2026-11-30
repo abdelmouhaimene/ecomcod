@@ -7,6 +7,8 @@ import { LockService } from '../cache/lock.service.js';
 import { Offer } from '../offers/entities/offer.entity.js';
 import { ProductSku } from '../products/entities/product-sku.entity.js';
 import { Product } from '../products/entities/product.entity.js';
+import { ParcelService } from '../shipping/parcel.service.js';
+import { ShippingQuotesService } from '../shipping/shipping-quotes.service.js';
 import { StockMovement } from '../stock/entities/stock-movement.entity.js';
 import { OrderDto } from './dto/order.dto.js';
 import { OrderItem } from './entities/order-item.entity.js';
@@ -70,8 +72,9 @@ const packSelections = [
 ];
 
 function dto(overrides: Partial<OrderDto> = {}): OrderDto {
+    // POS by default: web orders also need a carrier and names (tested below).
     return {
-        source: 'WEB',
+        source: 'POS',
         items: [{ skuId: 'sku-a', quantity: 2 }],
         ...overrides,
     } as OrderDto;
@@ -90,6 +93,8 @@ describe('OrdersService', () => {
     let invalidate: ReturnType<typeof vi.fn>;
     let release: ReturnType<typeof vi.fn>;
     let acquire: ReturnType<typeof vi.fn>;
+    let priceShipping: ReturnType<typeof vi.fn>;
+    let forProducts: ReturnType<typeof vi.fn>;
     let savedItems: Array<Record<string, unknown>>;
     let savedOrder: Record<string, unknown>;
 
@@ -165,6 +170,15 @@ describe('OrdersService', () => {
                 ...dates,
             })),
         };
+        forProducts = vi.fn(async () => ({ weight: 7.5 }));
+        priceShipping = vi.fn(async () => ({
+            carrierCode: 'yalidine',
+            carrierName: 'Yalidine',
+            deliveryType: 'STOP_DESK',
+            price: 450,
+            stopDeskId: '160101',
+            stopDeskName: 'Agence Alger Centre',
+        }));
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 OrdersService,
@@ -183,6 +197,8 @@ describe('OrdersService', () => {
                     },
                 },
                 { provide: LockService, useValue: { acquire } },
+                { provide: ShippingQuotesService, useValue: { price: priceShipping } },
+                { provide: ParcelService, useValue: { forProducts } },
                 {
                     provide: DataSource,
                     useValue: {
@@ -451,5 +467,97 @@ describe('OrdersService', () => {
             items: [],
             offers: [{ offerId: 'offer-pack', times: 1, selections: packSelections }],
         }))).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    describe('web orders', () => {
+        const web = (overrides: Partial<OrderDto> = {}) => dto({
+            source: 'WEB',
+            customerFirstName: 'Amina',
+            customerLastName: 'Benali',
+            customerPhone: '0555123456',
+            wilayaCode: '16',
+            communeCode: '1601',
+            shipping: { carrierCode: 'yalidine', deliveryType: 'STOP_DESK', stopDeskId: '160101' },
+            ...overrides,
+        });
+
+        it('charges the carrier price and ignores any amount sent by the client', async () => {
+            await service.create(web({ baseShippingCost: 0 }));
+
+            // The parcel covers every shipped unit of the order.
+            expect(forProducts).toHaveBeenCalledWith([
+                expect.objectContaining({ productId: 'p1', quantity: 2 }),
+            ]);
+            expect(priceShipping).toHaveBeenCalledWith(
+                { wilayaCode: '16', communeCode: '1601' },
+                { carrierCode: 'yalidine', deliveryType: 'STOP_DESK', stopDeskId: '160101' },
+                { weight: 7.5 },
+            );
+            expect(savedOrder).toMatchObject({
+                shippingCost: 450,
+                total: 490,
+                shippingCarrierCode: 'yalidine',
+                shippingCarrierName: 'Yalidine',
+                deliveryType: 'STOP_DESK',
+                stopDeskId: '160101',
+                stopDeskName: 'Agence Alger Centre',
+                customerFirstName: 'Amina',
+                customerLastName: 'Benali',
+                customerName: 'Amina Benali',
+            });
+        });
+
+        it('keeps the chosen carrier when a free-shipping offer applies', async () => {
+            await service.create(web({
+                items: [{ skuId: 'sku-a', quantity: 1 }],
+                offers: [{ offerId: 'offer-shipping', times: 1, selections: singleSelection }],
+            }));
+
+            expect(savedOrder).toMatchObject({
+                shippingCost: 0, freeShipping: true, shippingCarrierCode: 'yalidine',
+            });
+        });
+
+        it('requires a delivery option', async () => {
+            await expect(service.create(web({ shipping: null }))).rejects.toThrow('Choose a delivery option.');
+        });
+
+        it('requires first and last name', async () => {
+            await expect(service.create(web({ customerLastName: null }))).rejects.toThrow('First name and last name');
+        });
+
+        it('accepts an offer ordered on its own', async () => {
+            await service.create(web({
+                items: [{ skuId: 'sku-a', quantity: 1 }],
+                offers: [{ offerId: 'offer-shipping', times: 1, selections: singleSelection }],
+            }));
+            expect(savedOrder).toMatchObject({ freeShipping: true });
+        });
+
+        it('rejects an offer mixed with other bag products', async () => {
+            await expect(service.create(web({
+                items: [{ skuId: 'sku-a', quantity: 1 }, { skuId: 'sku-b', quantity: 1 }],
+                offers: [{ offerId: 'offer-shipping', times: 1, selections: singleSelection }],
+            }))).rejects.toThrow('ordered on its own');
+            await expect(service.create(web({
+                items: [{ skuId: 'sku-a', quantity: 3 }],
+                offers: [{ offerId: 'offer-shipping', times: 1, selections: singleSelection }],
+            }))).rejects.toThrow('ordered on its own');
+        });
+
+        it('rejects several offers in one web order', async () => {
+            await expect(service.create(web({
+                items: [{ skuId: 'sku-a', quantity: 1 }],
+                offers: [
+                    { offerId: 'offer-shipping', times: 1, selections: singleSelection },
+                    { offerId: 'offer-pack', times: 1, selections: packSelections },
+                ],
+            }))).rejects.toThrow('one at a time');
+        });
+
+        it('fails when the carrier no longer offers the option', async () => {
+            priceShipping.mockRejectedValueOnce(new BadRequestException('This delivery option is not available'));
+            await expect(service.create(web())).rejects.toBeInstanceOf(BadRequestException);
+        });
     });
 });

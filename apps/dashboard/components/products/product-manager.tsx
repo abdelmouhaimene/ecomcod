@@ -49,6 +49,11 @@ interface ProductFormState {
     description: string;
     price: string;
     oldPrice: string;
+    /** Shipping size of one unit: kg and cm; empty = unknown. */
+    weight: string;
+    length: string;
+    width: string;
+    height: string;
     fakeReviews: string;
     realReviews: string;
     fakeSolds: string;
@@ -85,6 +90,10 @@ function createEmptyForm(): ProductFormState {
         description: '',
         price: '',
         oldPrice: '',
+        weight: '',
+        length: '',
+        width: '',
+        height: '',
         fakeReviews: '0',
         realReviews: '0',
         fakeSolds: '0',
@@ -104,6 +113,10 @@ function productToForm(product: PublicProduct): ProductFormState {
         description: product.description ?? '',
         price: String(product.price),
         oldPrice: product.oldPrice === null ? '' : String(product.oldPrice),
+        weight: product.weight === null ? '' : String(product.weight),
+        length: product.length === null ? '' : String(product.length),
+        width: product.width === null ? '' : String(product.width),
+        height: product.height === null ? '' : String(product.height),
         fakeReviews: String(product.fakeReviews),
         realReviews: String(product.realReviews),
         fakeSolds: String(product.fakeSolds),
@@ -133,6 +146,17 @@ function productToForm(product: PublicProduct): ProductFormState {
 function isNonNegativeInteger(value: string): boolean {
     return /^\d+$/.test(value.trim());
 }
+
+const SIZE_FIELDS = ['weight', 'length', 'width', 'height'] as const;
+
+/** Empty (unknown) or a positive number. */
+function isOptionalPositive(value: string): boolean {
+    if (value.trim() === '') return true;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0;
+}
+
+const optionalNumber = (value: string): number | null => (value.trim() === '' ? null : Number(value));
 
 function isNonNegativeNumber(value: string): boolean {
     if (value.trim() === '') return false;
@@ -164,6 +188,10 @@ function buildPayload(form: ProductFormState): ProductPayload {
         description: form.description.trim() === '' ? null : form.description.trim(),
         price: Number(form.price),
         oldPrice: form.oldPrice.trim() === '' ? null : Number(form.oldPrice),
+        weight: optionalNumber(form.weight),
+        length: optionalNumber(form.length),
+        width: optionalNumber(form.width),
+        height: optionalNumber(form.height),
         fakeReviews: Number(form.fakeReviews),
         realReviews: Number(form.realReviews),
         fakeSolds: Number(form.fakeSolds),
@@ -704,6 +732,10 @@ export function ProductManager(): React.JSX.Element {
             setFormError(t('oldPriceInvalid'));
             return;
         }
+        if (SIZE_FIELDS.some((field) => !isOptionalPositive(form[field]))) {
+            setFormError(t('productSizeInvalid'));
+            return;
+        }
         const counts = [
             form.fakeSolds,
             form.realSolds,
@@ -1160,6 +1192,83 @@ export function ProductManager(): React.JSX.Element {
                                         setForm((current) => ({
                                             ...current,
                                             oldPrice: event.target.value,
+                                        }))
+                                    }
+                                />
+                            </div>
+                            <div className="field">
+                                <label className="field-label" htmlFor="product-weight">
+                                    {t('productWeight')}
+                                </label>
+                                <input
+                                    id="product-weight"
+                                    className="field-input"
+                                    type="number"
+                                    min="0"
+                                    step="0.001"
+                                    value={form.weight}
+                                    onChange={(event) =>
+                                        setForm((current) => ({
+                                            ...current,
+                                            weight: event.target.value,
+                                        }))
+                                    }
+                                />
+                                <p className="field-hint">{t('productSizeHint')}</p>
+                            </div>
+                            <div className="field">
+                                <label className="field-label" htmlFor="product-length">
+                                    {t('productLength')}
+                                </label>
+                                <input
+                                    id="product-length"
+                                    className="field-input"
+                                    type="number"
+                                    min="0"
+                                    step="0.1"
+                                    value={form.length}
+                                    onChange={(event) =>
+                                        setForm((current) => ({
+                                            ...current,
+                                            length: event.target.value,
+                                        }))
+                                    }
+                                />
+                            </div>
+                            <div className="field">
+                                <label className="field-label" htmlFor="product-width">
+                                    {t('productWidth')}
+                                </label>
+                                <input
+                                    id="product-width"
+                                    className="field-input"
+                                    type="number"
+                                    min="0"
+                                    step="0.1"
+                                    value={form.width}
+                                    onChange={(event) =>
+                                        setForm((current) => ({
+                                            ...current,
+                                            width: event.target.value,
+                                        }))
+                                    }
+                                />
+                            </div>
+                            <div className="field">
+                                <label className="field-label" htmlFor="product-height">
+                                    {t('productHeight')}
+                                </label>
+                                <input
+                                    id="product-height"
+                                    className="field-input"
+                                    type="number"
+                                    min="0"
+                                    step="0.1"
+                                    value={form.height}
+                                    onChange={(event) =>
+                                        setForm((current) => ({
+                                            ...current,
+                                            height: event.target.value,
                                         }))
                                     }
                                 />

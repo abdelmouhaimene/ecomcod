@@ -307,13 +307,12 @@ export default function OfferDetails() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = Array.isArray(params.id) ? params.id[0] ?? '' : params.id ?? '';
-  const { addOfferToCart, appliedOffers } = useStore();
+  const { startOfferCheckout } = useStore();
 
   const [offer, setOffer] = React.useState<PublicOffer | null>(null);
   const [products, setProducts] = React.useState<PublicProduct[]>([]);
   const [pieceSelections, setPieceSelections] = React.useState<Record<string, VariantSelection>>({});
   const [loading, setLoading] = React.useState(true);
-  const [addedToast, setAddedToast] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -500,10 +499,9 @@ export default function OfferDetails() {
   const notStarted = startsAt !== null && startsAt > now;
   const ended = endsAt !== null && endsAt <= now;
   const available = Boolean(offer?.isActive) && !notStarted && !ended;
-  const alreadyAdded = Boolean(offer && appliedOffers.some((entry) => entry.offerId === offer.id));
   const allVariantsReady =
     pieces.length > 0 && pieces.every((piece) => selectedSkuByPiece.get(piece.id)) && !hasStockConflict;
-  const canAdd = available && allVariantsReady && !alreadyAdded && !hasMissingProducts;
+  const canAdd = available && allVariantsReady && !hasMissingProducts;
 
   const title = React.useMemo(() => {
     if (!offer || rows.length === 0) return '';
@@ -571,23 +569,14 @@ export default function OfferDetails() {
     };
   };
 
-  React.useEffect(() => {
-    if (!addedToast) return;
-    const timer = window.setTimeout(() => setAddedToast(false), 2500);
-    return () => window.clearTimeout(timer);
-  }, [addedToast]);
-
-  const handleAddToBag = () => {
-    const payload = buildPayload();
-    if (!payload) return;
-    addOfferToCart(payload);
-    setAddedToast(true);
-  };
-
+  // An offer is always ordered on its own, never mixed with the bag: its free
+  // shipping or free units must not apply to other products.
   const handleDirectCheckout = () => {
     if (!canAdd) return;
-    handleAddToBag();
-    router.push('/checkout');
+    const payload = buildPayload();
+    if (!payload) return;
+    startOfferCheckout(payload);
+    router.push('/checkout/offer');
   };
 
   if (loading) return <OfferDetailsSkeleton />;
@@ -615,13 +604,6 @@ export default function OfferDetails() {
 
   return (
     <div className="w-full min-h-screen bg-background text-on-surface antialiased pb-32">
-      {addedToast && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-on-surface text-surface-container-lowest px-4 py-2.5 rounded-lg shadow-xl flex items-center space-x-2 border border-primary-container/40 animate-in fade-in slide-in-from-top-4 duration-200">
-          <span className="material-symbols-outlined text-primary-container text-[18px]">check_circle</span>
-          <span className="font-label-caps text-[11px] tracking-wider font-semibold">{t('added')}</span>
-        </div>
-      )}
-
       <main className="max-w-5xl mx-auto px-margin py-6 space-y-5">
         <Link
           href="/"
@@ -752,20 +734,11 @@ export default function OfferDetails() {
           </div>
           <button
             type="button"
-            onClick={handleAddToBag}
-            disabled={!canAdd}
-            className="flex-1 py-3 px-4 rounded-lg border border-primary-container text-on-surface hover:bg-surface-container font-label-caps text-[11px] font-bold tracking-wider flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50 disabled:pointer-events-none"
-          >
-            <span className="material-symbols-outlined text-[18px] text-primary">shopping_bag</span>
-            <span>{alreadyAdded ? t('alreadyAdded') : t('addToBag')}</span>
-          </button>
-          <button
-            type="button"
             onClick={handleDirectCheckout}
             disabled={!canAdd}
             className="flex-1 py-3 px-4 rounded-lg bg-on-surface text-surface-container-lowest border border-primary-container/60 font-label-caps text-[11px] font-bold tracking-wider flex items-center justify-center gap-2 gold-glow-interactive active:scale-95 transition-all hover:bg-primary disabled:opacity-50 disabled:pointer-events-none"
           >
-            <span>{t('checkoutNow')}</span>
+            <span>{t('orderOffer')}</span>
             <span className="material-symbols-outlined text-[16px] text-primary-fixed-dim">arrow_forward</span>
           </button>
         </div>

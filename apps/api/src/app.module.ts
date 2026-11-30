@@ -20,6 +20,7 @@ import { FaqModule } from './faq/faq.module.js';
 import { GalleryModule } from './gallery/gallery.module.js';
 import { PolicyModule } from './policy/policy.module.js';
 import { StoreModule } from './store/store.module.js';
+import { ShippingModule } from './shipping/shipping.module.js';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { StoreModule } from './store/store.module.js';
     GalleryModule,
     PolicyModule,
     StoreModule,
+    ShippingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

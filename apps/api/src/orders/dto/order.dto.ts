@@ -16,8 +16,8 @@ import {
     registerDecorator,
     ValidateNested,
 } from 'class-validator';
-import { ORDER_SOURCES } from '../entities/order.entity.js';
-import type { OrderPayload } from '@repo/types';
+import { ORDER_DELIVERY_TYPES, ORDER_SOURCES } from '../entities/order.entity.js';
+import type { OrderPayload, OrderShippingPayload } from '@repo/types';
 
 const trimString = ({ value }: { value: unknown }): unknown =>
     typeof value === 'string' ? value.trim() : value;
@@ -102,6 +102,24 @@ export class AppliedOfferDto {
     selections: AppliedOfferSelectionDto[];
 }
 
+export class OrderShippingDto implements OrderShippingPayload {
+    @Transform(trimString)
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(50)
+    carrierCode: string;
+
+    @IsIn(ORDER_DELIVERY_TYPES)
+    deliveryType: OrderShippingPayload['deliveryType'];
+
+    @Transform(trimString)
+    @IsOptional()
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(100)
+    stopDeskId?: string | null;
+}
+
 export class OrderDto implements OrderPayload {
     @IsIn(ORDER_SOURCES)
     source: OrderPayload['source'];
@@ -125,6 +143,20 @@ export class OrderDto implements OrderPayload {
     @IsNotEmpty()
     @MaxLength(150)
     customerName?: string | null;
+
+    @Transform(trimString)
+    @IsOptional()
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(100)
+    customerFirstName?: string | null;
+
+    @Transform(trimString)
+    @IsOptional()
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(100)
+    customerLastName?: string | null;
 
     @Transform(trimString)
     @IsOptional()
@@ -167,6 +199,11 @@ export class OrderDto implements OrderPayload {
     @IsOptional()
     @IsString()
     notes?: string | null;
+
+    @IsOptional()
+    @ValidateNested()
+    @Type(() => OrderShippingDto)
+    shipping?: OrderShippingDto | null;
 
     @Type(() => Number)
     @IsOptional()

@@ -16,6 +16,8 @@ import { AddOrderDeliveryDetails1795464000000 } from './migrations/1795464000000
 import { AddUserProfileLocation1795465000000 } from './migrations/1795465000000-AddUserProfileLocation.js';
 import { CreateFaqAndPolicy1795550000000 } from './migrations/1795550000000-CreateFaqAndPolicy.js';
 import { AddStoreHomeVideo1795630000000 } from './migrations/1795630000000-AddStoreHomeVideo.js';
+import { AddOrderShipping1795720000000 } from './migrations/1795720000000-AddOrderShipping.js';
+import { AddProductDimensions1795730000000 } from './migrations/1795730000000-AddProductDimensions.js';
 
 @Module({
   imports: [
@@ -44,6 +46,8 @@ import { AddStoreHomeVideo1795630000000 } from './migrations/1795630000000-AddSt
           AddUserProfileLocation1795465000000,
           CreateFaqAndPolicy1795550000000,
           AddStoreHomeVideo1795630000000,
+          AddOrderShipping1795720000000,
+          AddProductDimensions1795730000000,
         ];
 
         return {

@@ -3,7 +3,14 @@ import {
   type AdminLoginPayload,
   type AdminLoginResponse,
   type ApiErrorResponse,
+  type CarrierAccountPayload,
+  type CarrierLocationSummary,
+  type CarrierSummary,
   type CategoryPayload,
+  type LocationSyncReport,
+  type ShippingGeoReference,
+  type ShippingQuoteRequest,
+  type ShippingQuoteResponse,
   type ChangeAdminPasswordPayload,
   type CreateAdminCommentPayload,
   type CreateAdminPayload,
@@ -45,6 +52,13 @@ export { AdminRole };
 
 /** Catalog contracts used by the dashboard editors. */
 export type {
+  CarrierAccountPayload,
+  CarrierLocationSummary,
+  CarrierSummary,
+  LocationSyncReport,
+  ShippingGeoReference,
+  ShippingQuoteRequest,
+  ShippingQuoteResponse,
   CategoryPayload,
   CreateAdminCommentPayload,
   FaqPayload,
@@ -108,7 +122,7 @@ export class AdminApiError extends Error {
 }
 
 interface AdminFetchOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   /** Send the body as multipart/form-data; no JSON content-type is added. */
   formData?: boolean;
@@ -145,6 +159,41 @@ async function adminFetch<T>(path: string, options: AdminFetchOptions = {}): Pro
 }
 
 export const adminApi = {
+  // Shipping companies (all active admins may read; system/manager may change).
+  shippingGeography: () => adminFetch<ShippingGeoReference>('/v1/admin/shipping/geography'),
+  listCarriers: () => adminFetch<CarrierSummary[]>('/v1/admin/shipping/carriers'),
+  saveCarrier: (code: string, payload: CarrierAccountPayload) =>
+    adminFetch<CarrierSummary>(`/v1/admin/shipping/carriers/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      body: payload,
+    }),
+  removeCarrier: (code: string) =>
+    adminFetch<void>(`/v1/admin/shipping/carriers/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+  testCarrier: (code: string) =>
+    adminFetch<CarrierSummary>(`/v1/admin/shipping/carriers/${encodeURIComponent(code)}/test`, {
+      method: 'POST',
+    }),
+  syncCarrierLocations: (code: string) =>
+    adminFetch<LocationSyncReport>(
+      `/v1/admin/shipping/carriers/${encodeURIComponent(code)}/locations/sync`,
+      { method: 'POST' },
+    ),
+  listCarrierLocations: (code: string, filter: { kind?: string; matchStatus?: string } = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(filter).filter((entry): entry is [string, string] => !!entry[1]),
+    ).toString();
+    return adminFetch<CarrierLocationSummary[]>(
+      `/v1/admin/shipping/carriers/${encodeURIComponent(code)}/locations${query ? `?${query}` : ''}`,
+    );
+  },
+  setLocationMatch: (id: string, communeCode: string | null) =>
+    adminFetch<CarrierLocationSummary>(`/v1/admin/shipping/locations/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { communeCode },
+    }),
+  shippingQuote: (payload: ShippingQuoteRequest) =>
+    adminFetch<ShippingQuoteResponse>('/v1/admin/shipping/quotes', { method: 'POST', body: payload }),
+
   login: (payload: AdminLoginPayload) =>
     adminFetch<AdminLoginResponse>('/v1/admin/auth/login', { method: 'POST', body: payload }),
   me: () => adminFetch<PublicAdmin>('/v1/admin/auth/me'),

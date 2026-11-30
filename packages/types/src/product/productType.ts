@@ -138,6 +138,11 @@ export interface PublicProduct<TDate = string> {
     quantity: number;
     /** Weighted average purchase price (PMP/WAP); maintained by stock movements. */
     PMP: number;
+    /** Shipping size of one unit: kilograms and centimeters; null when unknown. */
+    weight: number | null;
+    length: number | null;
+    width: number | null;
+    height: number | null;
     categories: PublicCategory<TDate>[];
     families: PublicFamily<TDate>[];
     images: PublicProductImage<TDate>[];
@@ -167,6 +172,11 @@ export interface ProductPayload {
     /** `realSolds` is server-owned; the dashboard preserves its value. */
     fakeSolds: number;
     realSolds: number;
+    /** Shipping size of one unit (kg / cm), used to price delivery. */
+    weight?: number | null;
+    length?: number | null;
+    width?: number | null;
+    height?: number | null;
     categoryIds: string[];
     /** Optional so existing category-only payloads keep working. */
     familyIds?: string[];

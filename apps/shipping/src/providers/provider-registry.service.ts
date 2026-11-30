@@ -1,0 +1,64 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { CarrierAccountSettings, CarrierPlatform } from '@repo/types';
+import { CARRIER_CATALOG, findCarrier } from './carrier-catalog.js';
+import { CarrierHttpClient } from './carrier-http.client.js';
+import { MemoryProviderCache, type ProviderCache } from './provider-cache.js';
+import { createEcotrackProvider } from './platforms/ecotrack/ecotrack.provider.js';
+import { createNoestProvider } from './platforms/noest/noest.provider.js';
+import { createYalidineProvider } from './platforms/yalidine/yalidine.provider.js';
+import { createZrExpressProvider } from './platforms/zr-express/zr-express.provider.js';
+import type { CarrierDefinition, ProviderFactory, ShippingProvider } from './shipping-provider.js';
+
+/** One adapter per platform; a new platform only needs an entry here. */
+const FACTORIES: Record<CarrierPlatform, ProviderFactory> = {
+  YALIDINE: createYalidineProvider,
+  ECOTRACK: createEcotrackProvider,
+  ZR_EXPRESS: createZrExpressProvider,
+  NOEST: createNoestProvider,
+};
+
+export interface ProviderAccountInput {
+  credentials: Record<string, string>;
+  settings: CarrierAccountSettings;
+}
+
+@Injectable()
+export class ProviderRegistry {
+  private readonly timeoutMs: number;
+  readonly cache: ProviderCache = new MemoryProviderCache();
+
+  constructor(config: ConfigService) {
+    this.timeoutMs = config.get<number>('CARRIER_HTTP_TIMEOUT_MS') ?? 15000;
+  }
+
+  catalog(): readonly CarrierDefinition[] {
+    return CARRIER_CATALOG;
+  }
+
+  definition(code: string): CarrierDefinition {
+    const definition = findCarrier(code);
+    if (!definition) throw new NotFoundException(`Unknown carrier "${code}"`);
+    return definition;
+  }
+
+  /** Builds an adapter bound to one account's credentials and settings. */
+  create(code: string, account: ProviderAccountInput): ShippingProvider {
+    const definition = this.definition(code);
+    const baseUrl = account.settings.baseUrl?.trim() || definition.baseUrl;
+    return FACTORIES[definition.platform]({
+      definition,
+      credentials: account.credentials,
+      settings: account.settings,
+      cache: this.cache,
+      createHttpClient: (headers, options) =>
+        new CarrierHttpClient({
+          carrierCode: definition.code,
+          baseUrl,
+          headers,
+          timeoutMs: this.timeoutMs,
+          minIntervalMs: options?.minIntervalMs,
+        }),
+    });
+  }
+}

@@ -282,8 +282,15 @@ export default function OrderConfirmation() {
               <span className="material-symbols-outlined text-primary text-[22px]">security</span>
               <div>
                 <h4 className="font-title-md text-[13px] font-semibold text-on-surface">
-                  {t('courierName')}
+                  {order?.shippingCarrierName ?? t('courierName')}
                 </h4>
+                {order?.deliveryType && (
+                  <p className="font-body-sm text-[11px] text-secondary">
+                    {order.deliveryType === 'STOP_DESK' && order.stopDeskName
+                      ? t('deliveryStopDesk', { desk: order.stopDeskName })
+                      : t('deliveryHome')}
+                  </p>
+                )}
                 <p className="font-label-caps text-[10px] text-secondary">
                   {t('trackingId')}: {displayNumber}
                 </p>

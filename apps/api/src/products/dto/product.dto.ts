@@ -8,6 +8,7 @@ import {
   IsNumber,
   IsIn,
   IsOptional,
+  IsPositive,
   IsString,
   IsUUID,
   Max,
@@ -216,6 +217,36 @@ export class ProductDto implements ProductPayload {
   @IsNumber()
   @Min(0)
   oldPrice?: number | null;
+
+  /** Kilograms per unit. */
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  @Max(1000)
+  weight?: number | null;
+
+  /** Centimeters per unit. */
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 1 })
+  @IsPositive()
+  @Max(10000)
+  length?: number | null;
+
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 1 })
+  @IsPositive()
+  @Max(10000)
+  width?: number | null;
+
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 1 })
+  @IsPositive()
+  @Max(10000)
+  height?: number | null;
 
   @Type(() => Number)
   @IsNumber()

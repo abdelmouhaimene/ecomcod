@@ -33,9 +33,10 @@ export interface AppliedOfferItem {
 export type AppliedOfferMode = 'SINGLE_PRODUCT' | 'PACK';
 
 /**
- * Offers stored with the cart. The order API needs the chosen SKU for every
- * unit of an offered product; it adds free/pack lines itself, so those lines
- * are only display data.
+ * A limited offer being checked out. Offers are never mixed with the bag:
+ * each one is its own order (its free shipping or free units apply to it
+ * alone). The order API needs the chosen SKU for every unit of an offered
+ * product; it adds free/pack lines itself, so those lines are display data.
  */
 export interface AppliedCartOffer {
   id: string;
@@ -51,14 +52,18 @@ export interface AppliedCartOffer {
 }
 
 interface StoreContextType {
+  /** Regular products only. */
   cart: CartItem[];
-  appliedOffers: AppliedCartOffer[];
+  /** The offer opened in `/checkout/offer`, independent from the bag. */
+  offerCheckout: AppliedCartOffer | null;
   addToCart: (item: Omit<CartItem, 'quantity'>, quantity?: number) => void;
-  addOfferToCart: (offer: Omit<AppliedCartOffer, 'id'>) => void;
-  removeAppliedOffer: (id: string) => void;
+  startOfferCheckout: (offer: Omit<AppliedCartOffer, 'id'>) => void;
+  clearOfferCheckout: () => void;
   removeFromCart: (skuId: string) => void;
   updateQuantity: (skuId: string, delta: number) => void;
+  /** Empties the bag; never touches the offer checkout. */
   clearCart: () => void;
+  /** Bag totals (offers excluded). */
   totalCount: number;
   subtotal: number;
   wishlist: string[];
@@ -67,10 +72,10 @@ interface StoreContextType {
 }
 
 interface PersistedStore {
-  version: 2;
+  version: 3;
   cart: CartItem[];
   wishlist: string[];
-  appliedOffers: AppliedCartOffer[];
+  offerCheckout: AppliedCartOffer | null;
 }
 
 const STORAGE_KEY = 'ecomcod-cart';
@@ -216,10 +221,10 @@ function arrayValue(value: Record<string, unknown>, key: string): unknown[] {
 }
 
 function parsePersistedStore(value: unknown): PersistedStore {
-  const empty: PersistedStore = { version: 2, cart: [], wishlist: [], appliedOffers: [] };
+  const empty: PersistedStore = { version: 3, cart: [], wishlist: [], offerCheckout: null };
   if (
     !isRecord(value) ||
-    (value.version !== undefined && value.version !== 1 && value.version !== 2)
+    (value.version !== undefined && value.version !== 1 && value.version !== 2 && value.version !== 3)
   ) {
     return empty;
   }
@@ -228,7 +233,6 @@ function parsePersistedStore(value: unknown): PersistedStore {
   // have no real SKU id, so they are ignored instead of breaking checkout.
   const rawCart: unknown[] = Array.isArray(value) ? value : arrayValue(value, 'cart');
   const rawWishlist: unknown[] = Array.isArray(value) ? [] : arrayValue(value, 'wishlist');
-  const rawOffers: unknown[] = Array.isArray(value) ? [] : arrayValue(value, 'appliedOffers');
 
   const cart: CartItem[] = [];
   for (const rawItem of rawCart) {
@@ -245,21 +249,21 @@ function parsePersistedStore(value: unknown): PersistedStore {
   const wishlist = rawWishlist.filter(
     (id): id is string => typeof id === 'string' && id.length > 0
   );
-  const appliedOffers = rawOffers
-    .map(parseAppliedCartOffer)
-    .filter((offer): offer is AppliedCartOffer => offer !== null);
+  // Version 2 kept offers inside the bag; they are dropped (the customer can
+  // open the offer again) rather than turned into a surprise checkout.
+  const offerCheckout = Array.isArray(value) ? null : parseAppliedCartOffer(value.offerCheckout);
 
   return {
-    version: 2,
+    version: 3,
     cart,
     wishlist: [...new Set(wishlist)],
-    appliedOffers,
+    offerCheckout,
   };
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = React.useState<CartItem[]>([]);
-  const [appliedOffers, setAppliedOffers] = React.useState<AppliedCartOffer[]>([]);
+  const [offerCheckout, setOfferCheckout] = React.useState<AppliedCartOffer | null>(null);
   const [wishlist, setWishlist] = React.useState<string[]>([]);
   const [hydrated, setHydrated] = React.useState(false);
 
@@ -270,7 +274,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const parsed = parsePersistedStore(JSON.parse(stored) as unknown);
         setCart(parsed.cart);
         setWishlist(parsed.wishlist);
-        setAppliedOffers(parsed.appliedOffers);
+        setOfferCheckout(parsed.offerCheckout);
       }
     } catch {
       // Corrupt storage should never prevent the storefront from rendering.
@@ -281,12 +285,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!hydrated) return;
     try {
-      const payload: PersistedStore = { version: 2, cart, wishlist, appliedOffers };
+      const payload: PersistedStore = { version: 3, cart, wishlist, offerCheckout };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Storage can be disabled (private mode / quota); the cart still works in memory.
     }
-  }, [cart, wishlist, appliedOffers, hydrated]);
+  }, [cart, wishlist, offerCheckout, hydrated]);
 
   const addToCart = (item: Omit<CartItem, 'quantity'>, quantity = 1) => {
     if (!item.skuId || quantity < 1) return;
@@ -304,18 +308,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const addOfferToCart = (offer: Omit<AppliedCartOffer, 'id'>) => {
+  /** Replaces any previous offer: one offer per order. */
+  const startOfferCheckout = (offer: Omit<AppliedCartOffer, 'id'>) => {
     if (!offer.offerId || offer.selections.length === 0 || offer.items.length === 0) return;
-    setAppliedOffers((prev) =>
-      prev.some((entry) => entry.offerId === offer.offerId)
-        ? prev
-        : [...prev, { ...offer, id: createId() }]
-    );
+    setOfferCheckout({ ...offer, id: createId() });
   };
 
-  const removeAppliedOffer = (id: string) => {
-    setAppliedOffers((prev) => prev.filter((offer) => offer.id !== id));
-  };
+  const clearOfferCheckout = () => setOfferCheckout(null);
 
   const removeFromCart = (skuId: string) => {
     setCart((prev) => prev.filter((entry) => entry.skuId !== skuId));
@@ -332,10 +331,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const clearCart = () => {
-    setCart([]);
-    setAppliedOffers([]);
-  };
+  const clearCart = () => setCart([]);
 
   const toggleWishlist = (id: string) => {
     setWishlist((prev) =>
@@ -345,24 +341,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const isWishlisted = (id: string) => wishlist.includes(id);
 
-  const totalCount =
-    cart.reduce((acc, item) => acc + item.quantity, 0) +
-    appliedOffers.reduce(
-      (acc, offer) => acc + offer.items.reduce((sum, item) => sum + item.quantity, 0),
-      0
-    );
-  const subtotal =
-    cart.reduce((acc, item) => acc + item.price * item.quantity, 0) +
-    appliedOffers.reduce((acc, offer) => acc + offer.total, 0);
+  const totalCount = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
   return (
     <StoreContext.Provider
       value={{
         cart,
-        appliedOffers,
+        offerCheckout,
         addToCart,
-        addOfferToCart,
-        removeAppliedOffer,
+        startOfferCheckout,
+        clearOfferCheckout,
         removeFromCart,
         updateQuantity,
         clearCart,

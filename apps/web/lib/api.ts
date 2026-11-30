@@ -14,6 +14,7 @@ import type {
   PublicOrder,
   PublicProduct,
   PublicStoreInfo,
+  ShippingQuoteResponse,
 } from '@repo/types';
 
 /**
@@ -129,4 +130,15 @@ export const catalogApi = {
     apiFetch<PublicOrder>('/v1/orders', { method: 'POST', body: payload }),
   getOrder: (id: string) =>
     apiFetch<PublicOrder>(`/v1/orders/${encodeURIComponent(id)}`),
+  /** Delivery options of every enabled carrier for a commune. */
+  /** `items` (every unit in the bag) lets carriers add weight fees. */
+  getShippingQuotes: (
+    wilayaCode: string,
+    communeCode: string,
+    items: Array<{ skuId: string; quantity: number }> = [],
+  ) =>
+    apiFetch<ShippingQuoteResponse>('/v1/shipping/quotes', {
+      method: 'POST',
+      body: { wilayaCode, communeCode, items },
+    }),
 };

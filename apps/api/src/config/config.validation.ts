@@ -31,4 +31,9 @@ export const configValidationSchema = Joi.object({
   GOOGLE_CLIENT_SECRET: Joi.string().allow('').optional(),
   GOOGLE_CALLBACK_URL: Joi.string().uri().allow('').optional(),
   FRONTEND_URL: Joi.string().uri().default('http://localhost:3000'),
+
+  // Internal shipping service (apps/shipping). Shipping features answer 503
+  // while the key is empty; it must equal the shipping INTERNAL_API_KEY.
+  SHIPPING_URL: Joi.string().uri().default('http://localhost:3003/v1'),
+  SHIPPING_INTERNAL_API_KEY: Joi.string().allow('').default(''),
 }).unknown(true);

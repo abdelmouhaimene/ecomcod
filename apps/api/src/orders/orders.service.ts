@@ -18,6 +18,8 @@ import { DataSource, In, type Repository } from 'typeorm';
 import { Offer } from '../offers/entities/offer.entity.js';
 import { ProductSku } from '../products/entities/product-sku.entity.js';
 import { Product } from '../products/entities/product.entity.js';
+import { ParcelService } from '../shipping/parcel.service.js';
+import { ShippingQuotesService, type PricedShipping } from '../shipping/shipping-quotes.service.js';
 import { StockMovement } from '../stock/entities/stock-movement.entity.js';
 import { OrderDto } from './dto/order.dto.js';
 import { OrderItem } from './entities/order-item.entity.js';
@@ -75,6 +77,21 @@ function takeUnits(choices: OfferChoice[], quantity: number): OfferChoice[] {
     return taken;
 }
 
+/** Web orders need first and last name separately (carriers ask for both). */
+function customerNames(dto: OrderDto): {
+    firstName: string | null;
+    lastName: string | null;
+    fullName: string | null;
+} {
+    const firstName = dto.customerFirstName?.trim() || null;
+    const lastName = dto.customerLastName?.trim() || null;
+    if (dto.source === 'WEB' && (!firstName || !lastName)) {
+        throw new BadRequestException('First name and last name are required.');
+    }
+    const joined = [firstName, lastName].filter(Boolean).join(' ');
+    return { firstName, lastName, fullName: joined || dto.customerName?.trim() || null };
+}
+
 @Injectable()
 export class OrdersService {
     constructor(
@@ -87,6 +104,8 @@ export class OrdersService {
         private readonly dataSource: DataSource,
         private readonly cache: CacheService,
         private readonly lock: LockService,
+        private readonly shippingQuotes: ShippingQuotesService,
+        private readonly parcels: ParcelService,
     ) { }
 
     toPublic(order: Order): PublicOrderWithDates {
@@ -96,6 +115,8 @@ export class OrdersService {
             source: order.source,
             status: order.status,
             customerName: order.customerName ?? null,
+            customerFirstName: order.customerFirstName ?? null,
+            customerLastName: order.customerLastName ?? null,
             customerEmail: order.customerEmail ?? null,
             customerPhone: order.customerPhone ?? null,
             wilayaCode: order.wilayaCode ?? null,
@@ -109,6 +130,11 @@ export class OrdersService {
             taxAmount: order.taxAmount,
             total: order.total,
             freeShipping: order.freeShipping,
+            shippingCarrierCode: order.shippingCarrierCode ?? null,
+            shippingCarrierName: order.shippingCarrierName ?? null,
+            deliveryType: order.deliveryType ?? null,
+            stopDeskId: order.stopDeskId ?? null,
+            stopDeskName: order.stopDeskName ?? null,
             items: [...(order.items ?? [])]
                 .sort((a, b) =>
                     a.createdAt.getTime() - b.createdAt.getTime() ||
@@ -144,6 +170,27 @@ export class OrdersService {
         return this.toPublic(order);
     }
 
+    /**
+     * Web orders must choose a carrier among the checkout quotes, for their
+     * commune; the price comes from the carrier, never from the client.
+     */
+    private async priceShipping(dto: OrderDto, plan: CheckoutPlan): Promise<PricedShipping | null> {
+        if (!dto.shipping) {
+            if (dto.source === 'WEB') throw new BadRequestException('Choose a delivery option.');
+            return null;
+        }
+        if (!dto.wilayaCode || !dto.communeCode) {
+            throw new BadRequestException('A wilaya and a commune are required for delivery.');
+        }
+        // Every shipped unit counts, free and pack units included.
+        const parcel = await this.parcels.forProducts(plan.lines);
+        return this.shippingQuotes.price(
+            { wilayaCode: dto.wilayaCode, communeCode: dto.communeCode },
+            dto.shipping,
+            parcel,
+        );
+    }
+
     async create(dto: OrderDto): Promise<PublicOrderWithDates> {
         const plan = await this.buildPlan(dto);
         const requiredSkus = [...plan.required.entries()].sort(([a], [b]) => a.localeCompare(b));
@@ -151,7 +198,14 @@ export class OrdersService {
         const productIds = [...new Set(plan.productIds)].sort();
         const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 6).toUpperCase()}`;
 
-        const baseShippingCost = roundMoney(dto.baseShippingCost ?? 0);
+        const shipping = await this.priceShipping(dto, plan);
+        const names = customerNames(dto);
+        // Web orders pay the carrier's price; only the POS may type an amount.
+        const baseShippingCost = shipping
+            ? roundMoney(shipping.price)
+            : dto.source === 'POS'
+              ? roundMoney(dto.baseShippingCost ?? 0)
+              : 0;
         const shippingCost = plan.freeShipping ? 0 : baseShippingCost;
         const taxAmount = roundMoney(dto.taxAmount ?? 0);
         const baseGoods = roundMoney(
@@ -202,7 +256,9 @@ export class OrdersService {
                         orderNumber,
                         source: dto.source,
                         status: 'COMPLETED',
-                        customerName: dto.customerName ?? null,
+                        customerName: names.fullName,
+                        customerFirstName: names.firstName,
+                        customerLastName: names.lastName,
                         customerEmail: dto.customerEmail ?? null,
                         customerPhone: dto.customerPhone ?? null,
                         wilayaCode: dto.wilayaCode ?? null,
@@ -216,6 +272,11 @@ export class OrdersService {
                         taxAmount,
                         total,
                         freeShipping: plan.freeShipping,
+                        shippingCarrierCode: shipping?.carrierCode ?? null,
+                        shippingCarrierName: shipping?.carrierName ?? null,
+                        deliveryType: shipping?.deliveryType ?? null,
+                        stopDeskId: shipping?.stopDeskId ?? null,
+                        stopDeskName: shipping?.stopDeskName ?? null,
                     }),
                 );
 
@@ -364,6 +425,27 @@ export class OrdersService {
         return normalized;
     }
 
+    /**
+     * Storefront offers are ordered on their own: one offer, and no product
+     * besides the paid units that offer requires. Its free shipping, free
+     * units or pack price must never apply to other bag items.
+     */
+    private assertStandaloneOffer(dto: OrderDto, offerPaidUnits: Map<string, number>): void {
+        if ((dto.offers?.length ?? 0) > 1) {
+            throw new BadRequestException('Limited offers are ordered one at a time.');
+        }
+        const sent = new Map<string, number>();
+        for (const item of dto.items) {
+            sent.set(item.skuId, (sent.get(item.skuId) ?? 0) + item.quantity);
+        }
+        const matches =
+            sent.size === offerPaidUnits.size &&
+            [...sent].every(([skuId, quantity]) => offerPaidUnits.get(skuId) === quantity);
+        if (!matches) {
+            throw new BadRequestException('A limited offer is ordered on its own, without other products.');
+        }
+    }
+
     private async buildPlan(dto: OrderDto): Promise<CheckoutPlan> {
         const appliedOffers = dto.offers ?? [];
         // Normalized choices per offer and product; each choice already carries
@@ -390,6 +472,8 @@ export class OrdersService {
         const productIds = new Set<string>();
         let discount = 0;
         let freeShipping = false;
+        // Paid units each SINGLE_PRODUCT offer needs from `items`.
+        const offerPaidUnits = new Map<string, number>();
 
         for (const item of dto.items) {
             addRequired(item.skuId, item.quantity);
@@ -415,6 +499,9 @@ export class OrdersService {
                     ...choice,
                 }));
                 const paidChoices = takeUnits(remainingChoices, rule.buyQuantity * times);
+                for (const choice of paidChoices) {
+                    offerPaidUnits.set(choice.skuId, (offerPaidUnits.get(choice.skuId) ?? 0) + choice.quantity);
+                }
                 const freeChoices = takeUnits(remainingChoices, (rule.freeQuantity ?? 0) * times);
 
                 // The qualifying paid units must already be in the cart for the
@@ -446,6 +533,10 @@ export class OrdersService {
                     addRequired(choice.skuId, choice.quantity);
                 }
             }
+        }
+
+        if (dto.source === 'WEB' && appliedOffers.length > 0) {
+            this.assertStandaloneOffer(dto, offerPaidUnits);
         }
 
         const skuIds = [...required.keys()];

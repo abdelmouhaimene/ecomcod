@@ -26,6 +26,11 @@ import type { ProductVariant } from './product-variant.entity.js';
 )
 @Check('CHK_products_counters', '"fakeSolds" >= 0 AND "realSolds" >= 0')
 @Check('CHK_products_stock', '"quantity" >= 0 AND "PMP" >= 0')
+@Check(
+    'CHK_products_dimensions',
+    '("weight" IS NULL OR "weight" > 0) AND ("length" IS NULL OR "length" > 0) AND ' +
+        '("width" IS NULL OR "width" > 0) AND ("height" IS NULL OR "height" > 0)',
+)
 export class Product {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -58,6 +63,20 @@ export class Product {
         transformer: numericTransformer,
     })
     oldPrice: number | null;
+
+    /** Shipping weight of one unit, in kilograms. */
+    @Column({ type: 'numeric', precision: 8, scale: 3, nullable: true, transformer: numericTransformer })
+    weight: number | null;
+
+    /** Packed size of one unit, in centimeters (volumetric weight). */
+    @Column({ type: 'numeric', precision: 7, scale: 1, nullable: true, transformer: numericTransformer })
+    length: number | null;
+
+    @Column({ type: 'numeric', precision: 7, scale: 1, nullable: true, transformer: numericTransformer })
+    width: number | null;
+
+    @Column({ type: 'numeric', precision: 7, scale: 1, nullable: true, transformer: numericTransformer })
+    height: number | null;
 
     @Column({
         type: 'numeric',

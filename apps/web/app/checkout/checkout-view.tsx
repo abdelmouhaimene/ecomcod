@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useAuth } from '../../context/auth-context';
 import { useStore } from '../../context/store-context';
+import type { DeliveryType, ShippingQuote } from '@repo/types';
 import { ApiError, catalogApi } from '../../lib/api';
 import { formatPrice } from '../../lib/catalog';
 import {
@@ -17,27 +18,60 @@ import {
   type WilayaOption,
 } from '../../lib/locations';
 
-type ShippingOption = 'whiteGlove' | 'vaultCourier';
+interface DeliveryChoice {
+  carrierCode: string;
+  deliveryType: DeliveryType;
+}
 
-export default function CheckoutPage() {
+type QuoteState = 'idle' | 'loading' | 'ready' | 'error';
+
+const quoteKey = (quote: Pick<ShippingQuote, 'carrierCode' | 'deliveryType'>) =>
+  `${quote.carrierCode}:${quote.deliveryType}`;
+
+/** Account full name -> first name + the rest as last name. */
+function splitFullName(fullName: string): { first: string; last: string } {
+  const [first = '', ...rest] = fullName.trim().split(/\s+/);
+  return { first, last: rest.join(' ') };
+}
+
+/**
+ * - `bag`: the regular products of the bag.
+ * - `offer`: one limited offer on its own. Offers have their own rules (free
+ *   shipping, free units, pack price) that must never spill onto bag items,
+ *   so they are always ordered separately.
+ */
+export type CheckoutMode = 'bag' | 'offer';
+
+export function CheckoutView({ mode }: { mode: CheckoutMode }) {
   const t = useTranslations('checkout');
   const tCommon = useTranslations('common');
   const locale = useLocale();
   const router = useRouter();
   const { user } = useAuth();
-  const {
-    cart,
-    appliedOffers,
-    updateQuantity,
-    removeFromCart,
-    removeAppliedOffer,
-    clearCart,
-    subtotal,
-    totalCount,
-  } = useStore();
+  const store = useStore();
+  const isOfferCheckout = mode === 'offer';
+  const { updateQuantity, removeFromCart } = store;
 
-  const [shippingOption, setShippingOption] = React.useState<ShippingOption>('whiteGlove');
-  const [customerName, setCustomerName] = React.useState('');
+  // Each mode sees only its own lines; the rest of the page is shared.
+  const cart = isOfferCheckout ? [] : store.cart;
+  const appliedOffers = isOfferCheckout && store.offerCheckout ? [store.offerCheckout] : [];
+  const subtotal = isOfferCheckout ? (store.offerCheckout?.total ?? 0) : store.subtotal;
+  const totalCount = isOfferCheckout
+    ? (store.offerCheckout?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0)
+    : store.totalCount;
+  const removeAppliedOffer = () => {
+    store.clearOfferCheckout();
+    router.push('/');
+  };
+  // After an order, only what was ordered is cleared.
+  const clearCart = isOfferCheckout ? store.clearOfferCheckout : store.clearCart;
+
+  const [firstName, setFirstName] = React.useState('');
+  const [lastName, setLastName] = React.useState('');
+  const [quotes, setQuotes] = React.useState<ShippingQuote[]>([]);
+  const [quoteState, setQuoteState] = React.useState<QuoteState>('idle');
+  const [delivery, setDelivery] = React.useState<DeliveryChoice | null>(null);
+  const [stopDeskId, setStopDeskId] = React.useState('');
   const [phone, setPhone] = React.useState('');
   const [wilayas, setWilayas] = React.useState<WilayaOption[]>([]);
   const [communes, setCommunes] = React.useState<CommuneOption[]>([]);
@@ -72,7 +106,11 @@ export default function CheckoutPage() {
   // The account supplies defaults; edits below belong to this order only.
   React.useEffect(() => {
     if (!user) return;
-    if (user.fullName) setCustomerName(user.fullName);
+    if (user.fullName) {
+      const { first, last } = splitFullName(user.fullName);
+      setFirstName(first);
+      setLastName(last);
+    }
     if (user.phoneNumber) setPhone(user.phoneNumber);
     if (user.wilayaCode) setWilayaCode(user.wilayaCode);
     if (user.communeCode) setCommuneCode(user.communeCode);
@@ -85,8 +123,75 @@ export default function CheckoutPage() {
   const selectedWilaya = wilayas.find((wilaya) => wilaya.code === wilayaCode) ?? null;
   const selectedCommune = availableCommunes.find((commune) => commune.code === communeCode) ?? null;
 
+  // Every unit that will be shipped (free offer units too): drives weight fees.
+  const bagUnits = React.useMemo(() => {
+    const units = new Map<string, number>();
+    for (const item of cart) units.set(item.skuId, (units.get(item.skuId) ?? 0) + item.quantity);
+    for (const offer of appliedOffers) {
+      for (const item of offer.items) {
+        units.set(item.skuId, (units.get(item.skuId) ?? 0) + item.quantity);
+      }
+    }
+    return [...units.entries()].map(([skuId, quantity]) => ({ skuId, quantity }));
+  }, [cart, appliedOffers]);
+  const bagKey = bagUnits.map((unit) => `${unit.skuId}x${unit.quantity}`).join(',');
+
+  // Delivery options depend on the commune and the bag: every enabled carrier
+  // is asked. The price shown is indicative; the API prices the order again.
+  // A new destination resets the choice; a bag change only re-prices it.
+  React.useEffect(() => {
+    setDelivery(null);
+    setStopDeskId('');
+  }, [wilayaCode, communeCode]);
+
+  React.useEffect(() => {
+    if (!wilayaCode || !communeCode) {
+      setQuotes([]);
+      setQuoteState('idle');
+      return;
+    }
+    let cancelled = false;
+    setQuoteState('loading');
+    void catalogApi
+      .getShippingQuotes(wilayaCode, communeCode, bagUnits)
+      .then((response) => {
+        if (cancelled) return;
+        setQuotes(response.quotes);
+        setQuoteState('ready');
+        // Keep the customer's choice when the bag changes; otherwise preselect
+        // the cheapest option so the total is meaningful right away.
+        setDelivery((current) => {
+          if (current && response.quotes.some((quote) => quoteKey(quote) === quoteKey(current))) {
+            return current;
+          }
+          const cheapest = response.quotes[0];
+          return cheapest ? { carrierCode: cheapest.carrierCode, deliveryType: cheapest.deliveryType } : null;
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setQuotes([]);
+        setQuoteState('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+    // bagKey stands for bagUnits: re-quote only when the units really change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wilayaCode, communeCode, bagKey]);
+
+  const selectedQuote = delivery
+    ? (quotes.find((quote) => quoteKey(quote) === quoteKey(delivery)) ?? null)
+    : null;
+
+  // A single agency needs no choice.
+  React.useEffect(() => {
+    const only = selectedQuote?.stopDesks.length === 1 ? selectedQuote.stopDesks[0] : undefined;
+    if (selectedQuote?.deliveryType === 'STOP_DESK' && only) setStopDeskId(only.id);
+  }, [selectedQuote]);
+
   const hasFreeShipping = appliedOffers.some((offer) => offer.freeShipping);
-  const shippingCost = hasFreeShipping || shippingOption === 'whiteGlove' ? 0 : 45;
+  const shippingCost = hasFreeShipping || !selectedQuote ? 0 : selectedQuote.price;
   const total = subtotal + shippingCost;
 
   // Buy-X-get-Y offers need their paid units in `items`; the API adds free and
@@ -120,11 +225,16 @@ export default function CheckoutPage() {
   const handlePlaceOrder = async () => {
     if ((cart.length === 0 && appliedOffers.length === 0) || isPlacingOrder) return;
 
-    const name = customerName.trim();
+    const first = firstName.trim();
+    const last = lastName.trim();
     const normalizedPhone = normalizeAlgerianPhone(phone);
 
-    if (!name) {
-      setError(t('nameRequired'));
+    if (!first) {
+      setError(t('firstNameRequired'));
+      return;
+    }
+    if (!last) {
+      setError(t('lastNameRequired'));
       return;
     }
     if (!normalizedPhone) {
@@ -137,6 +247,14 @@ export default function CheckoutPage() {
     }
     if (!selectedCommune) {
       setError(t('communeRequired'));
+      return;
+    }
+    if (!selectedQuote) {
+      setError(t('deliveryRequired'));
+      return;
+    }
+    if (selectedQuote.deliveryType === 'STOP_DESK' && !stopDeskId) {
+      setError(t('agencyRequired'));
       return;
     }
 
@@ -155,13 +273,18 @@ export default function CheckoutPage() {
           times: offer.times,
           selections: offer.selections,
         })),
-        customerName: name,
+        customerFirstName: first,
+        customerLastName: last,
         customerPhone: normalizedPhone,
         wilayaCode: selectedWilaya.code,
         wilayaName: localizedLocationName(selectedWilaya, locale),
         communeCode: selectedCommune.code,
         communeName: localizedLocationName(selectedCommune, locale),
-        baseShippingCost: shippingCost,
+        shipping: {
+          carrierCode: selectedQuote.carrierCode,
+          deliveryType: selectedQuote.deliveryType,
+          stopDeskId: selectedQuote.deliveryType === 'STOP_DESK' ? stopDeskId : null,
+        },
       });
 
       clearCart();
@@ -187,7 +310,7 @@ export default function CheckoutPage() {
           </Link>
           <div className="text-center">
             <h1 className="font-label-caps text-label-caps tracking-widest text-primary font-bold uppercase">
-              {t('title')}
+              {isOfferCheckout ? t('offerOrder') : t('title')}
             </h1>
             <span className="font-label-caps text-[9px] text-on-surface-variant block -mt-0.5">
               {t('secureBadge')}
@@ -201,14 +324,16 @@ export default function CheckoutPage() {
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-label-caps text-[11px] text-primary uppercase tracking-widest font-bold">
-              {t('itemsInBag')} ({totalCount})
+              {isOfferCheckout ? t('offerOrder') : t('itemsInBag')} ({totalCount})
             </h2>
-            <Link
-              href="/"
-              className="font-label-caps text-[10px] text-outline hover:text-primary transition-colors"
-            >
-              {t('addItems')}
-            </Link>
+            {!isOfferCheckout && (
+              <Link
+                href="/"
+                className="font-label-caps text-[10px] text-outline hover:text-primary transition-colors"
+              >
+                {t('addItems')}
+              </Link>
+            )}
           </div>
 
           {cart.length === 0 && appliedOffers.length === 0 ? (
@@ -216,7 +341,9 @@ export default function CheckoutPage() {
               <span className="material-symbols-outlined text-[36px] text-outline mb-2">
                 shopping_bag
               </span>
-              <p className="font-body-sm text-secondary">{t('emptyBag')}</p>
+              <p className="font-body-sm text-secondary">
+                {isOfferCheckout ? t('noOfferSelected') : t('emptyBag')}
+              </p>
               <Link
                 href="/"
                 className="mt-4 inline-block px-4 py-2 bg-on-surface text-surface-container-lowest rounded-lg font-label-caps text-[11px] font-semibold"
@@ -299,9 +426,11 @@ export default function CheckoutPage() {
 
         {appliedOffers.length > 0 && (
           <section className="space-y-2">
-            <h2 className="font-label-caps text-[11px] text-primary uppercase tracking-widest font-bold">
-              {t('offersInBag')}
-            </h2>
+            {!isOfferCheckout && (
+              <h2 className="font-label-caps text-[11px] text-primary uppercase tracking-widest font-bold">
+                {t('offersInBag')}
+              </h2>
+            )}
             <div className="space-y-2.5">
               {appliedOffers.map((offer) => (
                 <article
@@ -318,7 +447,7 @@ export default function CheckoutPage() {
                       </p>
                     </div>
                     <button
-                      onClick={() => removeAppliedOffer(offer.id)}
+                      onClick={() => removeAppliedOffer()}
                       className="text-outline hover:text-error transition-colors p-0.5"
                       type="button"
                       aria-label={t('removeOffer', { name: offer.name })}
@@ -395,20 +524,36 @@ export default function CheckoutPage() {
             <p className="font-body-sm text-[11px] text-secondary">{t('customerDetailsDesc')}</p>
             <p className="font-body-sm text-[10px] text-outline">{t('checkoutOnlyHint')}</p>
 
-            <label className="block space-y-1">
-              <span className="font-label-caps text-[10px] text-on-surface uppercase tracking-wider">
-                {t('customerName')}
-              </span>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(event) => setCustomerName(event.target.value)}
-                placeholder={t('namePlaceholder')}
-                autoComplete="name"
-                disabled={isPlacingOrder}
-                className={fieldClass}
-              />
-            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1">
+                <span className="font-label-caps text-[10px] text-on-surface uppercase tracking-wider">
+                  {t('firstName')}
+                </span>
+                <input
+                  type="text"
+                  value={firstName}
+                  onChange={(event) => setFirstName(event.target.value)}
+                  placeholder={t('firstNamePlaceholder')}
+                  autoComplete="given-name"
+                  disabled={isPlacingOrder}
+                  className={fieldClass}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="font-label-caps text-[10px] text-on-surface uppercase tracking-wider">
+                  {t('lastName')}
+                </span>
+                <input
+                  type="text"
+                  value={lastName}
+                  onChange={(event) => setLastName(event.target.value)}
+                  placeholder={t('lastNamePlaceholder')}
+                  autoComplete="family-name"
+                  disabled={isPlacingOrder}
+                  className={fieldClass}
+                />
+              </label>
+            </div>
 
             <label className="block space-y-1">
               <span className="font-label-caps text-[10px] text-on-surface uppercase tracking-wider">
@@ -481,63 +626,89 @@ export default function CheckoutPage() {
           <h3 className="font-label-caps text-[11px] text-primary uppercase tracking-widest font-bold">
             {t('shippingMethod')}
           </h3>
-          <div className="space-y-2">
-            <button
-              onClick={() => setShippingOption('whiteGlove')}
-              className={`w-full p-3 rounded-xl text-left flex items-center justify-between transition-all ${
-                shippingOption === 'whiteGlove'
-                  ? 'bg-surface-container-lowest border-2 border-primary-container shadow-sm'
-                  : 'bg-surface-container-lowest subtle-hairline hover:border-outline'
-              }`}
-              type="button"
-            >
-              <div className="flex items-center space-x-2.5">
-                <span className="material-symbols-outlined text-primary text-[20px]">
-                  verified_user
-                </span>
-                <div>
-                  <p className="font-title-md text-[13px] font-semibold text-on-surface">
-                    {t('whiteGlove')}
-                  </p>
-                  <p className="font-body-sm text-[11px] text-secondary">
-                    {t('whiteGloveDesc')}
-                  </p>
-                </div>
-              </div>
-              <span className="font-label-caps text-[10px] text-primary font-bold">
-                {t('free')}
-              </span>
-            </button>
+          {quoteState === 'idle' && (
+            <p className="font-body-sm text-[11px] text-secondary">{t('deliveryChooseCommune')}</p>
+          )}
+          {quoteState === 'loading' && (
+            <p className="font-body-sm text-[11px] text-secondary" role="status">
+              {t('deliveryLoading')}
+            </p>
+          )}
+          {quoteState === 'error' && (
+            <p className="font-body-sm text-[11px] text-error" role="alert">
+              {t('deliveryError')}
+            </p>
+          )}
+          {quoteState === 'ready' && quotes.length === 0 && (
+            <p className="font-body-sm text-[11px] text-error">{t('deliveryNone')}</p>
+          )}
+          {quoteState === 'ready' && quotes.length > 0 && (
+            <div className="space-y-2" role="radiogroup" aria-label={t('shippingMethod')}>
+              {quotes.map((quote) => {
+                const selected = delivery !== null && quoteKey(quote) === quoteKey(delivery);
+                const isDesk = quote.deliveryType === 'STOP_DESK';
+                return (
+                  <button
+                    key={quoteKey(quote)}
+                    onClick={() => {
+                      setDelivery({ carrierCode: quote.carrierCode, deliveryType: quote.deliveryType });
+                      setStopDeskId('');
+                    }}
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={isPlacingOrder}
+                    className={`w-full p-3 rounded-xl text-left flex items-center justify-between transition-all ${
+                      selected
+                        ? 'bg-surface-container-lowest border-2 border-primary-container shadow-sm'
+                        : 'bg-surface-container-lowest subtle-hairline hover:border-outline'
+                    }`}
+                    type="button"
+                  >
+                    <div className="flex items-center space-x-2.5">
+                      <span className="material-symbols-outlined text-primary text-[20px]">
+                        {isDesk ? 'storefront' : 'local_shipping'}
+                      </span>
+                      <div>
+                        <p className="font-title-md text-[13px] font-semibold text-on-surface">
+                          {quote.carrierName}
+                        </p>
+                        <p className="font-body-sm text-[11px] text-secondary">
+                          {isDesk
+                            ? t('stopDeskDesc', { count: quote.stopDesks.length })
+                            : t('homeDeliveryDesc')}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-label-numeric text-[12px] font-bold text-on-surface">
+                      {hasFreeShipping ? t('free') : formatPrice(quote.price, currency)}
+                    </span>
+                  </button>
+                );
+              })}
 
-            <button
-              onClick={() => setShippingOption('vaultCourier')}
-              className={`w-full p-3 rounded-xl text-left flex items-center justify-between transition-all ${
-                shippingOption === 'vaultCourier'
-                  ? 'bg-surface-container-lowest border-2 border-primary-container shadow-sm'
-                  : 'bg-surface-container-lowest subtle-hairline hover:border-outline'
-              }`}
-              type="button"
-            >
-              <div className="flex items-center space-x-2.5">
-                <span className="material-symbols-outlined text-primary text-[20px]">
-                  local_shipping
-                </span>
-                <div>
-                  <p className="font-title-md text-[13px] font-semibold text-on-surface">
-                    {t('vaultCourier')}
-                  </p>
-                  <p className="font-body-sm text-[11px] text-secondary">
-                    {t('vaultCourierDesc')}
-                  </p>
-                </div>
-              </div>
-              <span className="font-label-numeric text-[12px] font-bold text-on-surface">
-                {hasFreeShipping
-                  ? t('free')
-                  : t('vaultCourierPrice', { price: formatPrice(45, currency) })}
-              </span>
-            </button>
-          </div>
+              {selectedQuote?.deliveryType === 'STOP_DESK' && (
+                <label className="block space-y-1 pt-1">
+                  <span className="font-label-caps text-[10px] text-on-surface uppercase tracking-wider">
+                    {t('chooseAgency')}
+                  </span>
+                  <select
+                    value={stopDeskId}
+                    onChange={(event) => setStopDeskId(event.target.value)}
+                    disabled={isPlacingOrder}
+                    className={fieldClass}
+                  >
+                    <option value="">{t('selectAgency')}</option>
+                    {selectedQuote.stopDesks.map((desk) => (
+                      <option key={desk.id} value={desk.id}>
+                        {desk.name.trim()}
+                        {desk.address ? ` · ${desk.address}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
         </section>
 
         {error && (
@@ -562,7 +733,11 @@ export default function CheckoutPage() {
           <div className="flex justify-between text-xs text-secondary">
             <span>{t('shipping')}</span>
             <span className="font-label-numeric text-on-surface font-semibold">
-              {shippingCost === 0 ? t('complimentary') : formatPrice(shippingCost, currency)}
+              {!selectedQuote
+                ? t('shippingPending')
+                : shippingCost === 0
+                  ? t('complimentary')
+                  : formatPrice(shippingCost, currency)}
             </span>
           </div>
           <div className="pt-2 border-t border-outline-variant/30 flex justify-between items-baseline">
