@@ -6,24 +6,18 @@ import type {
     PublicOrder,
 } from '@repo/types';
 import { randomUUID } from 'node:crypto';
-import {
-    CACHE_PREFIXES,
-    checkoutKey,
-    productKey,
-    skuKey,
-} from '../cache/cache-keys.js';
-import { CacheService } from '../cache/cache.service.js';
-import { LockService, type RedisLock } from '../cache/lock.service.js';
 import { DataSource, In, type Repository } from 'typeorm';
+import { ORDER_PENDING_STATUSES } from '@repo/types';
 import { Offer } from '../offers/entities/offer.entity.js';
 import { ProductSku } from '../products/entities/product-sku.entity.js';
-import { Product } from '../products/entities/product.entity.js';
 import { ParcelService } from '../shipping/parcel.service.js';
 import { ShippingQuotesService, type PricedShipping } from '../shipping/shipping-quotes.service.js';
-import { StockMovement } from '../stock/entities/stock-movement.entity.js';
 import { OrderDto } from './dto/order.dto.js';
 import { OrderItem } from './entities/order-item.entity.js';
 import { Order } from './entities/order.entity.js';
+import { OrderEventsService } from './order-events.service.js';
+import { SYSTEM_ACTOR, toPublicOrder, type OrderActor } from './order-mapper.js';
+import { OrderStockService, type StockTouch } from './order-stock.service.js';
 
 export type PublicOrderWithDates = PublicOrder<Date>;
 
@@ -96,71 +90,26 @@ function customerNames(dto: OrderDto): {
 export class OrdersService {
     constructor(
         @InjectRepository(Order) private readonly repo: Repository<Order>,
-        @InjectRepository(OrderItem) private readonly items: Repository<OrderItem>,
         @InjectRepository(Offer) private readonly offers: Repository<Offer>,
         @InjectRepository(ProductSku) private readonly skus: Repository<ProductSku>,
-        @InjectRepository(Product) private readonly products: Repository<Product>,
-        @InjectRepository(StockMovement) private readonly movements: Repository<StockMovement>,
         private readonly dataSource: DataSource,
-        private readonly cache: CacheService,
-        private readonly lock: LockService,
+        private readonly stock: OrderStockService,
+        private readonly history: OrderEventsService,
         private readonly shippingQuotes: ShippingQuotesService,
         private readonly parcels: ParcelService,
     ) { }
 
     toPublic(order: Order): PublicOrderWithDates {
-        return {
-            id: order.id,
-            orderNumber: order.orderNumber,
-            source: order.source,
-            status: order.status,
-            customerName: order.customerName ?? null,
-            customerFirstName: order.customerFirstName ?? null,
-            customerLastName: order.customerLastName ?? null,
-            customerEmail: order.customerEmail ?? null,
-            customerPhone: order.customerPhone ?? null,
-            wilayaCode: order.wilayaCode ?? null,
-            wilayaName: order.wilayaName ?? null,
-            communeCode: order.communeCode ?? null,
-            communeName: order.communeName ?? null,
-            notes: order.notes ?? null,
-            subtotal: order.subtotal,
-            discount: order.discount,
-            shippingCost: order.shippingCost,
-            taxAmount: order.taxAmount,
-            total: order.total,
-            freeShipping: order.freeShipping,
-            shippingCarrierCode: order.shippingCarrierCode ?? null,
-            shippingCarrierName: order.shippingCarrierName ?? null,
-            deliveryType: order.deliveryType ?? null,
-            stopDeskId: order.stopDeskId ?? null,
-            stopDeskName: order.stopDeskName ?? null,
-            items: [...(order.items ?? [])]
-                .sort((a, b) =>
-                    a.createdAt.getTime() - b.createdAt.getTime() ||
-                    (a.id ?? '').localeCompare(b.id ?? ''),
-                )
-                .map((item) => ({
-                    id: item.id,
-                    skuId: item.skuId,
-                    productId: item.productId,
-                    sku: item.sku,
-                    productName: item.productName,
-                    quantity: item.quantity,
-                    unitPrice: item.unitPrice,
-                    lineTotal: item.lineTotal,
-                    kind: item.kind,
-                    offerId: item.offerId ?? null,
-                    offerName: item.offerName ?? null,
-                    createdAt: item.createdAt,
-                })),
-            createdAt: order.createdAt,
-            updatedAt: order.updatedAt,
-        };
+        return toPublicOrder(order);
     }
 
+    /** Point-of-sale history (web orders live in the orders screen). */
     async findAll(): Promise<PublicOrderWithDates[]> {
-        const orders = await this.repo.find({ relations: { items: true }, order: { createdAt: 'DESC' } });
+        const orders = await this.repo.find({
+            where: { source: 'POS' },
+            relations: { items: true },
+            order: { createdAt: 'DESC' },
+        });
         return orders.map((order) => this.toPublic(order));
     }
 
@@ -168,6 +117,50 @@ export class OrdersService {
         const order = await this.repo.findOne({ where: { id }, relations: { items: true } });
         if (!order) throw new NotFoundException('Order not found');
         return this.toPublic(order);
+    }
+
+    /**
+     * Customer access: an order placed from an account is visible only to that
+     * account; a guest order only by its (unguessable) id, e.g. right after checkout.
+     */
+    async findForCustomer(id: string, userId: string | null): Promise<PublicOrderWithDates> {
+        const order = await this.repo.findOne({ where: { id }, relations: { items: true } });
+        if (!order || order.source !== 'WEB' || (order.userId && order.userId !== userId)) {
+            throw new NotFoundException('Order not found');
+        }
+        return this.toPublic(order);
+    }
+
+    async listForUser(userId: string): Promise<PublicOrderWithDates[]> {
+        const orders = await this.repo.find({
+            where: { userId, source: 'WEB' },
+            relations: { items: true },
+            order: { createdAt: 'DESC' },
+        });
+        return orders.map((order) => this.toPublic(order));
+    }
+
+    /** A customer may cancel their own order until it is confirmed. */
+    async cancelByCustomer(id: string, actor: OrderActor & { id: string }): Promise<PublicOrderWithDates> {
+        await this.dataSource.transaction(async (manager) => {
+            const order = await manager.findOne(Order, { where: { id }, lock: { mode: 'pessimistic_write' } });
+            if (!order || order.userId !== actor.id) throw new NotFoundException('Order not found');
+            if (!ORDER_PENDING_STATUSES.includes(order.status)) {
+                throw new BadRequestException('This order is already confirmed; contact the store to cancel it.');
+            }
+            const from = order.status;
+            await manager.update(Order, id, {
+                status: 'CANCELLED',
+                cancelledAt: new Date(),
+                cancelReason: 'Cancelled by the customer',
+            });
+            await this.history.record(
+                id,
+                { type: 'STATUS', actor, fromStatus: from, toStatus: 'CANCELLED', message: 'Cancelled by the customer' },
+                manager,
+            );
+        });
+        return this.findOne(id);
     }
 
     /**
@@ -191,11 +184,14 @@ export class OrdersService {
         );
     }
 
-    async create(dto: OrderDto): Promise<PublicOrderWithDates> {
+    /**
+     * - WEB: saved as NEW for the confirmation call. Stock is only checked;
+     *   it leaves when an agent confirms the order.
+     * - POS: a completed, paid sale; stock leaves immediately.
+     */
+    async create(dto: OrderDto, actor: OrderActor = SYSTEM_ACTOR, userId: string | null = null): Promise<PublicOrderWithDates> {
         const plan = await this.buildPlan(dto);
-        const requiredSkus = [...plan.required.entries()].sort(([a], [b]) => a.localeCompare(b));
-        const skuIds = requiredSkus.map(([skuId]) => skuId);
-        const productIds = [...new Set(plan.productIds)].sort();
+        const isPos = dto.source === 'POS';
         const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 6).toUpperCase()}`;
 
         const shipping = await this.priceShipping(dto, plan);
@@ -203,7 +199,7 @@ export class OrdersService {
         // Web orders pay the carrier's price; only the POS may type an amount.
         const baseShippingCost = shipping
             ? roundMoney(shipping.price)
-            : dto.source === 'POS'
+            : isPos
               ? roundMoney(dto.baseShippingCost ?? 0)
               : 0;
         const shippingCost = plan.freeShipping ? 0 : baseShippingCost;
@@ -214,48 +210,21 @@ export class OrdersService {
         const discount = roundMoney(Math.min(plan.discount, baseGoods));
         const total = roundMoney(baseGoods - discount + shippingCost + taxAmount);
 
-        // Best-effort Redis guard for contending checkouts. Failure to acquire
-        // never blocks a sale; PostgreSQL FOR UPDATE below is authoritative.
-        const locks: RedisLock[] = [];
-        for (const key of skuIds.map(checkoutKey).sort()) {
-            const acquired = await this.lock.acquire(key, 15);
-            if (acquired) locks.push(acquired);
-        }
+        if (!isPos) await this.stock.assertAvailable(plan.required);
 
-        try {
+        const run = async () => {
+            let touch: StockTouch = { skuIds: [], productIds: [] };
             const id = await this.dataSource.transaction(async (manager) => {
-                const lockedSkus = await manager.find(ProductSku, {
-                    where: { id: In(skuIds) },
-                    order: { id: 'ASC' },
-                    lock: { mode: 'pessimistic_write' },
-                });
-                const lockedById = new Map(lockedSkus.map((sku) => [sku.id, sku]));
-                for (const [skuId, required] of requiredSkus) {
-                    const sku = lockedById.get(skuId);
-                    if (!sku) throw new NotFoundException('SKU not found');
-                    if (!sku.isActive) {
-                        throw new BadRequestException(`${sku.label} is no longer available.`);
-                    }
-                    if (sku.stockQuantity < required) {
-                        throw new BadRequestException(
-                            `Insufficient stock for ${sku.label}: required ${required}, available ${sku.stockQuantity}.`,
-                        );
-                    }
-                }
-
-                // Products are always locked after SKUs to avoid deadlocks.
-                const lockedProducts = await manager.find(Product, {
-                    where: { id: In(productIds) },
-                    order: { id: 'ASC' },
-                    lock: { mode: 'pessimistic_write' },
-                });
-
+                const now = new Date();
                 const order = await manager.save(
                     Order,
                     manager.create(Order, {
                         orderNumber,
                         source: dto.source,
-                        status: 'COMPLETED',
+                        status: isPos ? 'COMPLETED' : 'NEW',
+                        userId: isPos ? null : userId,
+                        paymentStatus: isPos ? 'PAID' : 'UNPAID',
+                        stockState: 'NONE',
                         customerName: names.fullName,
                         customerFirstName: names.firstName,
                         customerLastName: names.lastName,
@@ -277,10 +246,11 @@ export class OrdersService {
                         deliveryType: shipping?.deliveryType ?? null,
                         stopDeskId: shipping?.stopDeskId ?? null,
                         stopDeskName: shipping?.stopDeskName ?? null,
+                        confirmedAt: isPos ? now : null,
+                        confirmedById: isPos && actor.type === 'ADMIN' ? actor.id : null,
                     }),
                 );
 
-                const now = new Date();
                 await manager.save(
                     OrderItem,
                     plan.lines.map((line) =>
@@ -300,73 +270,28 @@ export class OrdersService {
                     ),
                 );
 
-                await manager.save(
-                    StockMovement,
-                    requiredSkus.map(([skuId, quantity]) => {
-                        const sku = lockedById.get(skuId);
-                        if (!sku) throw new NotFoundException('SKU not found');
-                        return manager.create(StockMovement, {
-                            skuId,
-                            productId: sku.productId,
-                            sourceType: 'SALE' as const,
-                            stockEntryId: null,
-                            orderId: order.id,
-                            quantity: -quantity,
-                            unitPrice: sku.PMP,
-                        });
-                    }),
+                await this.history.record(
+                    order.id,
+                    {
+                        type: 'CREATED',
+                        actor,
+                        toStatus: order.status,
+                        message: isPos ? 'Point-of-sale sale' : 'Placed from the online store',
+                    },
+                    manager,
                 );
 
-                const stockAfterById = new Map<string, number>();
-                for (const [skuId, quantity] of requiredSkus) {
-                    const sku = lockedById.get(skuId);
-                    if (!sku) throw new NotFoundException('SKU not found');
-                    const stockAfter = sku.stockQuantity - quantity;
-                    stockAfterById.set(skuId, stockAfter);
-                    await manager.update(ProductSku, skuId, {
-                        stockQuantity: stockAfter,
-                        updatedAt: now,
-                    });
+                if (isPos) {
+                    touch = await this.stock.deduct(manager, order.id, plan.required);
+                    await manager.update(Order, order.id, { stockState: 'DEDUCTED' });
                 }
-
-                const activeSkus = await manager.find(ProductSku, {
-                    where: { productId: In(productIds), isActive: true },
-                });
-                const soldByProduct = new Map<string, number>();
-                for (const line of plan.lines) {
-                    soldByProduct.set(
-                        line.productId,
-                        (soldByProduct.get(line.productId) ?? 0) + line.quantity,
-                    );
-                }
-                for (const product of lockedProducts) {
-                    const productSkus = activeSkus.filter((sku) => sku.productId === product.id);
-                    const stockAfter = productSkus.reduce(
-                        (sum, sku) => sum + (stockAfterById.get(sku.id) ?? sku.stockQuantity),
-                        0,
-                    );
-                    const weighted = productSkus.reduce(
-                        (sum, sku) => sum + sku.PMP * (stockAfterById.get(sku.id) ?? sku.stockQuantity),
-                        0,
-                    );
-                    const PMP = stockAfter > 0 ? roundMoney(weighted / stockAfter) : 0;
-                    await manager.update(Product, product.id, {
-                        quantity: stockAfter,
-                        PMP,
-                        realSolds: product.realSolds + (soldByProduct.get(product.id) ?? 0),
-                    });
-                }
-
                 return order.id;
             });
+            if (touch.skuIds.length > 0) await this.stock.invalidate(touch);
+            return this.findOne(id);
+        };
 
-            await this.invalidate(skuIds, productIds);
-            return await this.findOne(id);
-        } finally {
-            for (const lock of locks.reverse()) {
-                await lock.release();
-            }
-        }
+        return isPos ? this.stock.withSkuLocks([...plan.required.keys()], run) : run();
     }
 
     /**
@@ -658,16 +583,5 @@ export class OrdersService {
             discount,
             freeShipping,
         };
-    }
-
-    private async invalidate(skuIds: string[], productIds: string[]): Promise<void> {
-        await this.cache.invalidatePrefix(CACHE_PREFIXES.catalog);
-        await this.cache.invalidate(
-            CACHE_PREFIXES.families,
-            CACHE_PREFIXES.offersActive,
-            CACHE_PREFIXES.stockAvailability,
-            ...productIds.map(productKey),
-            ...skuIds.map(skuKey),
-        );
     }
 }

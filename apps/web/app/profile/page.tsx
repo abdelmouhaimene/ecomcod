@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { ApiError, apiFetch } from '../../lib/api';
+import { MyOrders } from '../../components/account/my-orders';
 import { useAuth } from '../../context/auth-context';
 import {
   communesForWilaya,
@@ -441,6 +442,8 @@ export default function ProfilePage() {
             </>
           )}
         </div>
+
+        <MyOrders />
 
         <div className="mt-8 border-t border-outline-variant/30 pt-6">
           <button

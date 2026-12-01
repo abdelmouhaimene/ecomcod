@@ -5,6 +5,7 @@ import type {
   CarrierPlatform,
   DeliveryType,
   ParcelDimensions,
+  ShipmentPaymentStatus,
   ShipmentRecipient,
   ShipmentStatus,
 } from '@repo/types';
@@ -146,6 +147,21 @@ export interface ProviderStatusUpdate {
   raw?: unknown;
 }
 
+/** Cash-on-delivery payment change reported by a carrier. */
+export interface ProviderPaymentUpdate {
+  trackingNumber: string;
+  rawPaymentStatus: string;
+  occurredAt: Date;
+}
+
+/** Current state of one parcel, read on demand (refresh). */
+export interface ProviderParcelSnapshot {
+  rawStatus?: string | null;
+  rawPaymentStatus?: string | null;
+  fee?: number | null;
+  labelUrl?: string | null;
+}
+
 export interface WebhookRequest {
   method: string;
   headers: Record<string, string | string[] | undefined>;
@@ -158,6 +174,7 @@ export interface WebhookResult {
   /** Response the carrier expects (e.g. echoing a verification token). */
   reply?: { status: number; body: unknown };
   updates: ProviderStatusUpdate[];
+  payments?: ProviderPaymentUpdate[];
 }
 
 export interface ShippingProvider {
@@ -182,6 +199,15 @@ export interface ShippingProvider {
 
   /** Maps a raw carrier status to the shared lifecycle. */
   mapStatus(rawStatus: string): ShipmentStatus;
+
+  /**
+   * Payment implied by a raw status or payment code, when the carrier encodes
+   * payment that way (Ecotrack); null when it says nothing about payment.
+   */
+  mapPayment(rawStatus: string): ShipmentPaymentStatus | null;
+
+  /** Current status, payment and fee of one parcel. */
+  getParcel(trackingNumber: string): Promise<ProviderParcelSnapshot>;
 
   /**
    * Parses a webhook call. The URL token is already checked; adapters verify

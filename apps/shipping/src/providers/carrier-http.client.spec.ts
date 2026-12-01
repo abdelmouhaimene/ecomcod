@@ -45,6 +45,17 @@ describe('CarrierHttpClient', () => {
     expect((error as CarrierRequestError).message).toContain('bad commune');
   });
 
+  it('reads nested carrier error messages', async () => {
+    const error = await client([
+      json(401, { error: { message: 'Your account is disabled and cannot create new parcels', code: 401 } }),
+    ])
+      .post('parcels', { body: [] })
+      .catch((e: unknown) => e);
+    expect((error as Error).message).toBe(
+      'POST parcels -> HTTP 401: Your account is disabled and cannot create new parcels',
+    );
+  });
+
   it('retries GET on 429 using Retry-After', async () => {
     const http = client([json(429, {}, { 'retry-after': '0' }), json(200, { ok: 1 })]);
     await expect(http.get('fees')).resolves.toMatchObject({ data: { ok: 1 } });

@@ -3,7 +3,11 @@ import {
   type AdminLoginPayload,
   type AdminLoginResponse,
   type ApiErrorResponse,
+  type AdminOrder,
+  type AdminOrderList,
+  type AdminOrderListQuery,
   type CarrierAccountPayload,
+  type OrderEditPayload,
   type CarrierLocationSummary,
   type CarrierSummary,
   type CategoryPayload,
@@ -52,6 +56,10 @@ export { AdminRole };
 
 /** Catalog contracts used by the dashboard editors. */
 export type {
+  AdminOrder,
+  AdminOrderList,
+  AdminOrderListQuery,
+  OrderEditPayload,
   CarrierAccountPayload,
   CarrierLocationSummary,
   CarrierSummary,
@@ -158,7 +166,47 @@ async function adminFetch<T>(path: string, options: AdminFetchOptions = {}): Pro
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }
 
+/** Absolute URL of an API path, e.g. to open a carrier label in a new tab. */
+export function apiUrl(path: string): string {
+  return `${API_URL}${path}`;
+}
+
+const orderPath = (id: string, action = '') =>
+  `/v1/admin/orders/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
+
 export const adminApi = {
+  // Orders: every admin role (confirmation agents included) can follow and update them.
+  listOrders: (query: AdminOrderListQuery = {}) => {
+    const params = new URLSearchParams(
+      Object.entries(query)
+        .filter(([, value]) => value !== undefined && value !== null && value !== '')
+        .map(([key, value]) => [key, String(value)]),
+    ).toString();
+    return adminFetch<AdminOrderList>(`/v1/admin/orders${params ? `?${params}` : ''}`);
+  },
+  getOrder: (id: string) => adminFetch<AdminOrder>(orderPath(id)),
+  editOrder: (id: string, payload: OrderEditPayload) =>
+    adminFetch<AdminOrder>(orderPath(id), { method: 'PATCH', body: payload }),
+  confirmOrder: (id: string) => adminFetch<AdminOrder>(orderPath(id, 'confirm'), { method: 'POST' }),
+  orderNoAnswer: (id: string, note?: string) =>
+    adminFetch<AdminOrder>(orderPath(id, 'no-answer'), { method: 'POST', body: { note: note || null } }),
+  postponeOrder: (id: string, postponedUntil: string, note?: string) =>
+    adminFetch<AdminOrder>(orderPath(id, 'postpone'), {
+      method: 'POST',
+      body: { postponedUntil, note: note || null },
+    }),
+  cancelOrder: (id: string, reason: string) =>
+    adminFetch<AdminOrder>(orderPath(id, 'cancel'), { method: 'POST', body: { reason } }),
+  returnOrder: (id: string, note?: string) =>
+    adminFetch<AdminOrder>(orderPath(id, 'return'), { method: 'POST', body: { note: note || null } }),
+  deliverOrder: (id: string, note?: string) =>
+    adminFetch<AdminOrder>(orderPath(id, 'deliver'), { method: 'POST', body: { note: note || null } }),
+  addOrderNote: (id: string, note: string) =>
+    adminFetch<AdminOrder>(orderPath(id, 'notes'), { method: 'POST', body: { note } }),
+  shipOrder: (id: string) => adminFetch<AdminOrder>(orderPath(id, 'ship'), { method: 'POST' }),
+  refreshOrder: (id: string) => adminFetch<AdminOrder>(orderPath(id, 'refresh'), { method: 'POST' }),
+  orderLabelUrl: (id: string) => apiUrl(orderPath(id, 'label')),
+
   // Shipping companies (all active admins may read; system/manager may change).
   shippingGeography: () => adminFetch<ShippingGeoReference>('/v1/admin/shipping/geography'),
   listCarriers: () => adminFetch<CarrierSummary[]>('/v1/admin/shipping/carriers'),

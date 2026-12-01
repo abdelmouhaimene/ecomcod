@@ -514,5 +514,31 @@
     "subtitle": "Les conditions et informations qui encadrent votre commande.",
     "empty": "Aucun article de politique n'a encore été publié.",
     "unavailable": "Les articles de politique sont temporairement indisponibles. Veuillez réessayer plus tard."
+  },
+  "orderStatus": {
+    "NEW": "Reçue, en attente de confirmation",
+    "NO_ANSWER": "Nous avons essayé de vous appeler",
+    "POSTPONED": "Nous vous rappellerons",
+    "CONFIRMED": "Confirmée, en préparation",
+    "SHIPPED": "En cours de livraison",
+    "DELIVERED": "Livrée",
+    "RETURNED": "Retournée",
+    "CANCELLED": "Annulée",
+    "COMPLETED": "Terminée"
+  },
+  "myOrders": {
+    "title": "Mes commandes",
+    "subtitle": "Commandes passées depuis ce compte.",
+    "loading": "Chargement de vos commandes…",
+    "empty": "Vous n'avez pas encore de commande.",
+    "shop": "Commencer vos achats",
+    "loadError": "Impossible de charger vos commandes.",
+    "units": "{count, plural, one {# article} other {# articles}}",
+    "tracking": "Suivi",
+    "details": "Détails",
+    "cancel": "Annuler la commande",
+    "cancelling": "Annulation…",
+    "cancelConfirm": "Annuler la commande {number} ?",
+    "cancelError": "La commande n'a pas pu être annulée."
   }
 }

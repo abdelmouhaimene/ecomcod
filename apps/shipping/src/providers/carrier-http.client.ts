@@ -191,21 +191,35 @@ export class CarrierHttpClient {
 }
 
 function parseBody(text: string): unknown {
-  if (!text) return null;
+  // Some carriers prefix JSON with a byte-order mark or whitespace.
+  const cleaned = text.replace(/^﻿/, '').trim();
+  if (!cleaned) return null;
   try {
-    return JSON.parse(text);
+    const parsed: unknown = JSON.parse(cleaned);
+    // Some carriers JSON-encode their error body twice.
+    if (typeof parsed === 'string' && /^\s*[{[]/.test(parsed)) return parseBody(parsed);
+    return parsed;
   } catch {
-    return text;
+    return cleaned;
   }
 }
 
 function describe(data: unknown): string {
   if (data === null || data === undefined) return '';
-  if (typeof data === 'string') return `: ${data.slice(0, 200)}`;
+  if (typeof data === 'string') {
+    // Malformed JSON bodies: still surface the carrier's own message.
+    const message = /"message"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(data)?.[1];
+    return `: ${(message ?? data).replace(/\\"/g, '"').slice(0, 200)}`;
+  }
   if (typeof data === 'object') {
     const record = data as Record<string, unknown>;
     const message = record.message ?? record.error ?? record.errors;
     if (typeof message === 'string') return `: ${message}`;
+    // Nested shapes such as Yalidine's `{ error: { message, code } }`.
+    if (message && typeof message === 'object' && !Array.isArray(message)) {
+      const nested = describe(message);
+      if (nested) return nested;
+    }
     if (message) return `: ${JSON.stringify(message).slice(0, 200)}`;
   }
   return '';

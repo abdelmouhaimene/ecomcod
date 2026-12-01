@@ -1,4 +1,4 @@
-import type { ShipmentStatus } from '@repo/types';
+import type { ShipmentPaymentStatus, ShipmentStatus } from '@repo/types';
 import { CarrierNotSupportedError } from './carrier-errors.js';
 import type { CarrierHttpClient } from './carrier-http.client.js';
 import type {
@@ -6,6 +6,7 @@ import type {
   ProviderInit,
   ProviderLabel,
   ProviderLocations,
+  ProviderParcelSnapshot,
   ProviderRate,
   ProviderRateRequest,
   ProviderShipmentRequest,
@@ -38,7 +39,11 @@ export abstract class BaseShippingProvider implements ShippingProvider {
   /** Raw carrier status -> shared status. Keys go through `statusKey`. */
   protected abstract readonly statusMap: Record<string, ShipmentStatus>;
 
+  /** Raw status or payment code -> payment status. Keys go through `statusKey`. */
+  protected readonly paymentMap: Record<string, ShipmentPaymentStatus> = {};
+
   private normalizedStatusMap: Map<string, ShipmentStatus> | null = null;
+  private normalizedPaymentMap: Map<string, ShipmentPaymentStatus> | null = null;
 
   constructor(init: ProviderInit) {
     this.init = init;
@@ -80,6 +85,19 @@ export abstract class BaseShippingProvider implements ShippingProvider {
       );
     }
     return this.normalizedStatusMap.get(statusKey(rawStatus)) ?? 'UNKNOWN';
+  }
+
+  mapPayment(rawStatus: string): ShipmentPaymentStatus | null {
+    if (!this.normalizedPaymentMap) {
+      this.normalizedPaymentMap = new Map(
+        Object.entries(this.paymentMap).map(([raw, status]) => [statusKey(raw), status]),
+      );
+    }
+    return this.normalizedPaymentMap.get(statusKey(rawStatus)) ?? null;
+  }
+
+  async getParcel(_trackingNumber: string): Promise<ProviderParcelSnapshot> {
+    return this.notSupported('getParcel');
   }
 
   async verifyCredentials(): Promise<void> {

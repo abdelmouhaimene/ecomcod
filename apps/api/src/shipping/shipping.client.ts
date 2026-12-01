@@ -46,6 +46,29 @@ export class ShippingClient {
         return this.request<T>('DELETE', path);
     }
 
+    /** For binary answers (PDF labels): status, content type and bytes. */
+    async getRaw(path: string): Promise<{ contentType: string; body: Buffer }> {
+        if (!this.apiKey) {
+            throw new HttpException('Shipping service is not configured', HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        let response: Response;
+        try {
+            response = await fetch(`${this.baseUrl}/${path.replace(/^\/+/, '')}`, {
+                headers: { [SHIPPING_KEY_HEADER]: this.apiKey },
+                signal: AbortSignal.timeout(60_000),
+            });
+        } catch (error) {
+            this.logger.error(`Shipping service unreachable: ${String(error)}`);
+            throw new HttpException('Shipping service is unavailable', HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        const body = Buffer.from(await response.arrayBuffer());
+        if (!response.ok) {
+            const parsed = safeJson(body.toString('utf8')) as Partial<ApiErrorResponse> | null;
+            throw new HttpException(parsed?.message ?? `Shipping error ${response.status}`, response.status === 401 ? HttpStatus.BAD_GATEWAY : response.status);
+        }
+        return { contentType: response.headers.get('content-type') ?? 'application/octet-stream', body };
+    }
+
     private async request<T>(
         method: string,
         path: string,

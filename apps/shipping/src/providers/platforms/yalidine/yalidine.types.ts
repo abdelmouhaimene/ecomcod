@@ -97,6 +97,8 @@ export interface YalidineParcelResult {
 export interface YalidineParcel {
   tracking: string;
   order_id: string;
+  /** not-ready | ready | receivable | payed */
+  payment_status?: string | null;
   last_status: string;
   date_last_status: string | null;
   delivery_fee: number | string | null;

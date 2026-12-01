@@ -13,6 +13,8 @@ import { StockMovement } from '../stock/entities/stock-movement.entity.js';
 import { OrderDto } from './dto/order.dto.js';
 import { OrderItem } from './entities/order-item.entity.js';
 import { Order } from './entities/order.entity.js';
+import { OrderEventsService } from './order-events.service.js';
+import { OrderStockService } from './order-stock.service.js';
 import { OrdersService } from './orders.service.js';
 
 const dates = {
@@ -182,6 +184,8 @@ describe('OrdersService', () => {
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 OrdersService,
+                OrderStockService,
+                { provide: OrderEventsService, useValue: { record: vi.fn(async () => undefined), list: vi.fn(async () => []) } },
                 { provide: getRepositoryToken(Order), useValue: repo },
                 { provide: getRepositoryToken(OrderItem), useValue: {} },
                 { provide: getRepositoryToken(Offer), useValue: offersRepo },
@@ -258,7 +262,9 @@ describe('OrdersService', () => {
 
         await expect(service.create(dto({ items: [{ skuId: 'sku-a', quantity: 3 }] })))
             .rejects.toBeInstanceOf(BadRequestException);
-        expect(manager.save).not.toHaveBeenCalled();
+        // The whole transaction rolls back; no stock ever moves.
+        expect(manager.save).not.toHaveBeenCalledWith(StockMovement, expect.anything());
+        expect(manager.update).not.toHaveBeenCalled();
     });
 
     it('adds free units and their required stock for BUY_X_GET_Y_FREE', async () => {
@@ -479,6 +485,24 @@ describe('OrdersService', () => {
             communeCode: '1601',
             shipping: { carrierCode: 'yalidine', deliveryType: 'STOP_DESK', stopDeskId: '160101' },
             ...overrides,
+        });
+
+        it('saves web orders as NEW without touching stock', async () => {
+            await service.create(web());
+
+            expect(savedOrder).toMatchObject({ status: 'NEW', stockState: 'NONE', paymentStatus: 'UNPAID' });
+            expect(manager.save).not.toHaveBeenCalledWith(StockMovement, expect.anything());
+            expect(manager.update).not.toHaveBeenCalled();
+        });
+
+        it('links the order to the signed-in customer', async () => {
+            await service.create(web(), { type: 'CUSTOMER', id: 'user-1', name: null }, 'user-1');
+            expect(savedOrder).toMatchObject({ userId: 'user-1' });
+        });
+
+        it('still refuses a web order the stock cannot cover', async () => {
+            await expect(service.create(web({ items: [{ skuId: 'sku-a', quantity: 99 }] })))
+                .rejects.toThrow('Insufficient stock');
         });
 
         it('charges the carrier price and ignores any amount sent by the client', async () => {

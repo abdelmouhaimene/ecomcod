@@ -35,6 +35,14 @@ export const SHIPMENT_STATUSES = [
 ] as const;
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
+/**
+ * Cash-on-delivery money flow, separate from the delivery status:
+ * UNPAID (not collected yet) -> COLLECTED (carrier holds the cash) -> PAID
+ * (carrier paid the store). Only ever moves forward.
+ */
+export const SHIPMENT_PAYMENT_STATUSES = ['UNPAID', 'COLLECTED', 'PAID'] as const;
+export type ShipmentPaymentStatus = (typeof SHIPMENT_PAYMENT_STATUSES)[number];
+
 export const TERMINAL_SHIPMENT_STATUSES: readonly ShipmentStatus[] = [
     'DELIVERED',
     'RETURNED',
@@ -197,6 +205,8 @@ export interface PublicShipment<TDate = string> {
     trackingNumber: string | null;
     status: ShipmentStatus;
     rawStatus: string | null;
+    paymentStatus: ShipmentPaymentStatus;
+    rawPaymentStatus: string | null;
     wilayaCode: string;
     communeCode: string;
     stopDeskId: string | null;
@@ -221,6 +231,12 @@ export interface ShipmentStatusEvent {
     trackingNumber: string | null;
     status: ShipmentStatus;
     rawStatus: string;
+    paymentStatus: ShipmentPaymentStatus;
+    rawPaymentStatus: string | null;
+    /** Carrier's delivery fee when known. */
+    deliveryFee: number | null;
+    /** Carrier message for the latest event (failure reason...). */
+    message: string | null;
     occurredAt: string;
 }
 

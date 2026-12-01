@@ -514,5 +514,31 @@
     "subtitle": "The terms and information that guide your order.",
     "empty": "No policy articles have been published yet.",
     "unavailable": "Policy articles are temporarily unavailable. Please try again later."
+  },
+  "orderStatus": {
+    "NEW": "Received, awaiting confirmation",
+    "NO_ANSWER": "We tried to call you",
+    "POSTPONED": "We will call you back",
+    "CONFIRMED": "Confirmed, being prepared",
+    "SHIPPED": "On its way",
+    "DELIVERED": "Delivered",
+    "RETURNED": "Returned",
+    "CANCELLED": "Cancelled",
+    "COMPLETED": "Completed"
+  },
+  "myOrders": {
+    "title": "My orders",
+    "subtitle": "Orders placed while signed in to this account.",
+    "loading": "Loading your orders…",
+    "empty": "You have no orders yet.",
+    "shop": "Start shopping",
+    "loadError": "Your orders could not be loaded.",
+    "units": "{count, plural, one {# item} other {# items}}",
+    "tracking": "Tracking",
+    "details": "Details",
+    "cancel": "Cancel order",
+    "cancelling": "Cancelling…",
+    "cancelConfirm": "Cancel order {number}?",
+    "cancelError": "The order could not be cancelled."
   }
 }

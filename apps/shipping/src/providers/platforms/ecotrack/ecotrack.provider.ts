@@ -1,4 +1,4 @@
-import type { ParcelDimensions, ShipmentStatus } from '@repo/types';
+import type { ParcelDimensions, ShipmentPaymentStatus, ShipmentStatus } from '@repo/types';
 import { BaseShippingProvider } from '../../base-provider.js';
 import { CarrierAuthError, CarrierRequestError } from '../../carrier-errors.js';
 import type { CarrierHttpClient } from '../../carrier-http.client.js';
@@ -68,6 +68,16 @@ export const ECOTRACK_STATUS_MAP: Record<string, ShipmentStatus> = {
   payed: 'DELIVERED',
 };
 
+/** Ecotrack encodes the cash-on-delivery money flow in its statuses. */
+export const ECOTRACK_PAYMENT_MAP: Record<string, ShipmentPaymentStatus> = {
+  livre_non_encaisse: 'UNPAID',
+  encaisse_non_paye: 'COLLECTED',
+  paiements_prets: 'COLLECTED',
+  paye_et_archive: 'PAID',
+  encaissed: 'COLLECTED',
+  payed: 'PAID',
+};
+
 function toNumber(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
@@ -131,6 +141,7 @@ export function parseEcotrackDate(date?: string, time?: string): Date {
  */
 export class EcotrackProvider extends BaseShippingProvider {
   protected readonly statusMap = ECOTRACK_STATUS_MAP;
+  protected readonly paymentMap = ECOTRACK_PAYMENT_MAP;
   private httpClient: CarrierHttpClient | null = null;
 
   private client(): CarrierHttpClient {

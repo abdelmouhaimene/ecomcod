@@ -27,6 +27,16 @@ const navItems: NavItem[] = [
         ),
     },
     {
+        href: '/orders',
+        labelKey: 'navOrders',
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 4h12l1 4H5zM5 8h14v11.5H5z" />
+                <path d="M9 12h6M9 15.5h4" />
+            </svg>
+        ),
+    },
+    {
         href: '/clients',
         labelKey: 'navClients',
         icon: (

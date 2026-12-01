@@ -18,6 +18,7 @@ import { CreateFaqAndPolicy1795550000000 } from './migrations/1795550000000-Crea
 import { AddStoreHomeVideo1795630000000 } from './migrations/1795630000000-AddStoreHomeVideo.js';
 import { AddOrderShipping1795720000000 } from './migrations/1795720000000-AddOrderShipping.js';
 import { AddProductDimensions1795730000000 } from './migrations/1795730000000-AddProductDimensions.js';
+import { OrderLifecycle1795750000000 } from './migrations/1795750000000-OrderLifecycle.js';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { AddProductDimensions1795730000000 } from './migrations/1795730000000-Ad
           AddStoreHomeVideo1795630000000,
           AddOrderShipping1795720000000,
           AddProductDimensions1795730000000,
+          OrderLifecycle1795750000000,
         ];
 
         return {

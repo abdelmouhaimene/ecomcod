@@ -1,4 +1,9 @@
-import type { DeliveryType, ShipmentRecipient, ShipmentStatus } from '@repo/types';
+import type {
+  DeliveryType,
+  ShipmentPaymentStatus,
+  ShipmentRecipient,
+  ShipmentStatus,
+} from '@repo/types';
 import {
   Column,
   CreateDateColumn,
@@ -60,6 +65,16 @@ export class Shipment {
 
   @Column({ type: 'varchar', length: 200, nullable: true })
   rawStatus: string | null;
+
+  @Column({ type: 'varchar', length: 20, default: 'UNPAID' })
+  paymentStatus: ShipmentPaymentStatus;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  rawPaymentStatus: string | null;
+
+  /** Message of the latest carrier event (e.g. a failed-delivery reason). */
+  @Column({ type: 'text', nullable: true })
+  lastMessage: string | null;
 
   @Column({ type: 'numeric', precision: 12, scale: 2, transformer: numericTransformer })
   codAmount: number;

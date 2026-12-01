@@ -13,7 +13,8 @@ import type { ProductSku } from '../../products/entities/product-sku.entity.js';
 import type { Product } from '../../products/entities/product.entity.js';
 import type { StockEntry } from './stock-entry.entity.js';
 
-export const STOCK_MOVEMENT_SOURCES = ['ENTRY', 'SALE'] as const;
+/** RETURN puts units back: returned parcels and cancelled confirmed orders. */
+export const STOCK_MOVEMENT_SOURCES = ['ENTRY', 'SALE', 'RETURN'] as const;
 export type StockMovementSource = (typeof STOCK_MOVEMENT_SOURCES)[number];
 
 @Entity('stock_movements')
@@ -23,7 +24,7 @@ export type StockMovementSource = (typeof STOCK_MOVEMENT_SOURCES)[number];
 @Index('IDX_stock_movements_order', ['orderId'])
 @Check(
     'CHK_stock_movements_quantity',
-    `("sourceType" = 'ENTRY' AND "quantity" > 0) OR ("sourceType" = 'SALE' AND "quantity" < 0)`,
+    `("sourceType" = 'ENTRY' AND "quantity" > 0) OR ("sourceType" = 'SALE' AND "quantity" < 0) OR ("sourceType" = 'RETURN' AND "quantity" > 0)`,
 )
 export class StockMovement {
     @PrimaryGeneratedColumn('uuid')
@@ -44,7 +45,7 @@ export class StockMovement {
     @Column({ type: 'uuid', nullable: true })
     orderId: string | null;
 
-    /** Positive for entries, negative for sales. */
+    /** Positive for entries and returns, negative for sales. */
     @Column({ type: 'int' })
     quantity: number;
 

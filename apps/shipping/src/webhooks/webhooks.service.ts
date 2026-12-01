@@ -42,11 +42,9 @@ export class WebhooksService {
 
     try {
       const result = await connection.provider.handleWebhook(request);
-      const applied = await this.shipments.applyUpdates(
-        connection.provider,
-        result.updates,
-        'WEBHOOK',
-      );
+      const applied =
+        (await this.shipments.applyUpdates(connection.provider, result.updates, 'WEBHOOK')) +
+        (await this.shipments.applyPayments(connection.provider, result.payments ?? []));
       await this.log(carrierCode, request, 'PROCESSED', applied, null);
       return result.reply ?? { status: 200, body: { received: true } };
     } catch (error) {

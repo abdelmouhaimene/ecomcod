@@ -1,4 +1,4 @@
-import type { ParcelDimensions, ShipmentStatus } from '@repo/types';
+import type { ParcelDimensions, ShipmentPaymentStatus, ShipmentStatus } from '@repo/types';
 import { createHmac } from 'node:crypto';
 import { safeEqual } from '../../../common/crypto/safe-equal.js';
 import { BaseShippingProvider } from '../../base-provider.js';
@@ -8,6 +8,8 @@ import type {
   ProviderFactory,
   ProviderLabel,
   ProviderLocations,
+  ProviderParcelSnapshot,
+  ProviderPaymentUpdate,
   ProviderRate,
   ProviderRateRequest,
   ProviderShipmentRequest,
@@ -83,6 +85,19 @@ export const YALIDINE_STATUS_MAP: Record<string, ShipmentStatus> = {
   Supprimé: 'CANCELLED',
 };
 
+/**
+ * Yalidine `payment_status` (parcel and `parcel_payment_updated` webhook).
+ * Unofficial docs only list the codes; meanings inferred: `ready` and
+ * `receivable` mean the cash was collected and is due to the store.
+ */
+export const YALIDINE_PAYMENT_MAP: Record<string, ShipmentPaymentStatus> = {
+  'not-ready': 'UNPAID',
+  ready: 'COLLECTED',
+  receivable: 'COLLECTED',
+  payed: 'PAID',
+  paid: 'PAID',
+};
+
 /** Yalidine timestamps are Algeria local time (UTC+1, no DST). */
 export function parseYalidineDate(value: string | null | undefined): Date {
   if (value && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) {
@@ -121,6 +136,7 @@ export function oversizeFee(parcel: ParcelDimensions | undefined, feePerKg: numb
  */
 export class YalidineProvider extends BaseShippingProvider {
   protected readonly statusMap = YALIDINE_STATUS_MAP;
+  protected readonly paymentMap = YALIDINE_PAYMENT_MAP;
   private httpClient: CarrierHttpClient | null = null;
 
   private client(): CarrierHttpClient {
@@ -312,7 +328,7 @@ export class YalidineProvider extends BaseShippingProvider {
   }
 
   async getLabel(trackingNumber: string): Promise<ProviderLabel> {
-    const parcel = await this.getParcel(trackingNumber);
+    const parcel = await this.fetchParcel(trackingNumber);
     if (!parcel.label) throw new CarrierRequestError(this.code, 'Yalidine returned no label', 404);
     return { kind: 'url', url: parcel.label };
   }
@@ -355,6 +371,7 @@ export class YalidineProvider extends BaseShippingProvider {
     const payload = request.body as Partial<YalidineWebhookPayload> | null;
     const events = Array.isArray(payload?.events) ? payload.events : [];
     const updates: ProviderStatusUpdate[] = [];
+    const payments: ProviderPaymentUpdate[] = [];
     for (const event of events) {
       const tracking = event?.data?.tracking;
       if (typeof tracking !== 'string' || !tracking) continue;
@@ -373,10 +390,16 @@ export class YalidineProvider extends BaseShippingProvider {
           occurredAt: parseYalidineDate(event.occurred_at),
           raw: event,
         });
+      } else if (payload?.type === 'parcel_payment_updated' && typeof event.data.status === 'string') {
+        payments.push({
+          trackingNumber: tracking,
+          rawPaymentStatus: event.data.status,
+          occurredAt: parseYalidineDate(event.occurred_at),
+        });
       }
-      // parcel_created / parcel_edited / parcel_payment_updated: nothing to track yet.
+      // parcel_created / parcel_edited: nothing to track.
     }
-    return { updates };
+    return { updates, payments };
   }
 
   private verifySignature(request: WebhookRequest): void {
@@ -396,7 +419,18 @@ export class YalidineProvider extends BaseShippingProvider {
     if (!valid) throw new CarrierWebhookSignatureError(this.code, 'Invalid webhook signature');
   }
 
-  private async getParcel(trackingNumber: string): Promise<YalidineParcel> {
+  async getParcel(trackingNumber: string): Promise<ProviderParcelSnapshot> {
+    const parcel = await this.fetchParcel(trackingNumber);
+    const fee = parcel.delivery_fee === null || parcel.delivery_fee === undefined ? null : Number(parcel.delivery_fee);
+    return {
+      rawStatus: parcel.last_status,
+      rawPaymentStatus: parcel.payment_status ?? null,
+      fee: fee !== null && Number.isFinite(fee) ? fee : null,
+      labelUrl: parcel.label,
+    };
+  }
+
+  private async fetchParcel(trackingNumber: string): Promise<YalidineParcel> {
     const { data } = await this.client().get<YalidinePage<YalidineParcel>>(
       `parcels/${encodeURIComponent(trackingNumber)}`,
     );

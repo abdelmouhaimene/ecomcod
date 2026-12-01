@@ -25,6 +25,7 @@ export function OrderConfirmationSkeleton() {
 }
 
 export default function OrderConfirmation() {
+  const tStatus = useTranslations('orderStatus');
   const t = useTranslations('tracking');
   const tCommon = useTranslations('common');
   const searchParams = useSearchParams();
@@ -74,11 +75,7 @@ export default function OrderConfirmation() {
   const itemCount = order
     ? order.items.reduce((sum, item) => sum + item.quantity, 0)
     : null;
-  const statusLabel = order
-    ? order.status === 'COMPLETED'
-      ? t('statusCompleted')
-      : t('statusCancelled')
-    : null;
+  const statusLabel = order ? tStatus(order.status) : null;
 
   return (
     <div className="bg-background text-on-surface antialiased min-h-screen flex flex-col font-body-md text-body-md pb-16">

@@ -8,7 +8,14 @@ import { Offer } from '../offers/entities/offer.entity.js';
 import { ProductSku } from '../products/entities/product-sku.entity.js';
 import { Product } from '../products/entities/product.entity.js';
 import { ShippingModule } from '../shipping/shipping.module.js';
+import { UsersModule } from '../users/users.module.js';
 import { StockMovement } from '../stock/entities/stock-movement.entity.js';
+import { AdminOrdersController } from './admin-orders.controller.js';
+import { OrderEvent } from './entities/order-event.entity.js';
+import { InternalShippingEventsController } from './internal-shipping-events.controller.js';
+import { OrderEventsService } from './order-events.service.js';
+import { OrderLifecycleService } from './order-lifecycle.service.js';
+import { OrderStockService } from './order-stock.service.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 import { PosController } from './pos.controller.js';
@@ -17,12 +24,14 @@ import { Order } from './entities/order.entity.js';
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([Order, OrderItem, Offer, ProductSku, Product, StockMovement, Admin]),
+        TypeOrmModule.forFeature([Order, OrderItem, OrderEvent, Offer, ProductSku, Product, StockMovement, Admin]),
         forwardRef(() => SessionModule),
         ShippingModule,
+        // SessionGuard (customer routes) needs UsersService.
+        forwardRef(() => UsersModule),
     ],
-    controllers: [OrdersController, PosController],
-    providers: [OrdersService, AdminsService, AdminGuard],
-    exports: [OrdersService],
+    controllers: [OrdersController, PosController, AdminOrdersController, InternalShippingEventsController],
+    providers: [OrdersService, OrderStockService, OrderEventsService, OrderLifecycleService, AdminsService, AdminGuard],
+    exports: [OrdersService, OrderLifecycleService],
 })
 export class OrdersModule {}

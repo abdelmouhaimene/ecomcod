@@ -2197,3 +2197,231 @@ textarea.field-input {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* Orders */
+.order-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.order-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.order-tab.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-light);
+    font-weight: 600;
+}
+
+.order-tab-count {
+    min-inline-size: 20px;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-size: 0.68rem;
+    text-align: center;
+}
+
+.badge.order-status.info {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-light);
+}
+
+.badge.order-status.success {
+    background: var(--success-soft);
+    border-color: var(--success-border);
+    color: var(--success);
+}
+
+.badge.order-status.warning {
+    background: rgba(234, 179, 8, 0.12);
+    border-color: rgba(234, 179, 8, 0.4);
+    color: #b45309;
+}
+
+.badge.order-status.danger {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #dc2626;
+}
+
+.badge.order-status.muted {
+    background: var(--surface-alt);
+    border-color: var(--border);
+    color: var(--muted);
+}
+
+.order-row {
+    cursor: pointer;
+}
+
+.order-row:hover,
+.order-row.selected {
+    background: var(--surface-alt);
+}
+
+.order-sub {
+    display: block;
+    margin-block-start: 2px;
+    color: var(--muted);
+    font-size: 0.7rem;
+}
+
+.order-sub.danger {
+    color: #dc2626;
+}
+
+.order-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 14px;
+    border-block-start: 1px solid var(--border);
+}
+
+.order-drawer {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-sizing: border-box;
+    inline-size: min(640px, 100vw);
+    padding: 20px;
+    overflow-y: auto;
+    border-inline-start: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: -12px 0 32px rgba(0, 0, 0, 0.18);
+}
+
+/* Keep sections at their natural height; the drawer itself scrolls. */
+.order-drawer > * {
+    flex-shrink: 0;
+}
+
+.order-drawer-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.order-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.order-actions a.button {
+    text-decoration: none;
+}
+
+.order-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-alt);
+}
+
+.order-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.order-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.82rem;
+}
+
+.order-block-title {
+    margin-block-end: 4px;
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.order-notes {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--surface-alt);
+    white-space: pre-wrap;
+}
+
+.order-totals {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 16px;
+    margin: 0;
+    font-size: 0.82rem;
+}
+
+.order-totals dd {
+    margin: 0;
+    text-align: end;
+}
+
+.order-totals .order-total {
+    font-weight: 700;
+}
+
+.order-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.order-timeline li {
+    display: grid;
+    grid-template-columns: 120px 1fr auto;
+    gap: 10px;
+    align-items: baseline;
+    padding-block-end: 10px;
+    border-block-end: 1px solid var(--border);
+    font-size: 0.78rem;
+}
+
+.order-timeline-when,
+.order-timeline-who {
+    color: var(--muted);
+    font-size: 0.7rem;
+}
+
+@media (max-width: 760px) {
+    .order-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .order-timeline li {
+        grid-template-columns: 1fr;
+        gap: 2px;
+    }
+}
