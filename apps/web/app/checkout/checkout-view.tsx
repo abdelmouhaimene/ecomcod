@@ -7,7 +7,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useAuth } from '../../context/auth-context';
 import { useStore } from '../../context/store-context';
 import type { DeliveryType, ShippingQuote } from '@repo/types';
-import { ApiError, catalogApi } from '../../lib/api';
+import { catalogApi } from '../../lib/api';
+import { checkoutError } from '../../lib/checkout-errors';
 import { formatPrice } from '../../lib/catalog';
 import { currentAttribution } from '../../lib/tracking/attribution';
 import { trackEvent } from '../../lib/tracking/tracker';
@@ -225,14 +226,10 @@ export function CheckoutView({ mode }: { mode: CheckoutMode }) {
   ].map(([skuId, quantity]) => ({ skuId, quantity }));
 
   const localizedError = (cause: unknown): string => {
-    if (!(cause instanceof ApiError)) return t('errorNetwork');
-    if (cause.status === 409 || /stock|quantity/i.test(cause.message)) {
-      return t('errorOutOfStock');
-    }
-    if (cause.status === 400 || cause.status === 422) return t('errorInvalidOrder');
-    return cause.message
-      ? t('errorWithMessage', { message: cause.message })
-      : t('errorGeneric');
+    // The API's exact reason stays visible in the browser console.
+    console.warn('Order refused:', cause);
+    const { key, message } = checkoutError(cause);
+    return key === 'errorWithMessage' ? t(key, { message: message ?? '' }) : t(key);
   };
 
   const handlePlaceOrder = async () => {
@@ -281,11 +278,14 @@ export function CheckoutView({ mode }: { mode: CheckoutMode }) {
           ...cart.map((item) => ({ skuId: item.skuId, quantity: item.quantity })),
           ...offerPaidItems,
         ],
-        offers: appliedOffers.map((offer) => ({
-          offerId: offer.offerId,
-          times: offer.times,
-          selections: offer.selections,
-        })),
+        // Only sent when the bag has offers: the API reads "no field" as none.
+        ...(appliedOffers.length > 0 && {
+          offers: appliedOffers.map((offer) => ({
+            offerId: offer.offerId,
+            times: offer.times,
+            selections: offer.selections,
+          })),
+        }),
         customerFirstName: first,
         customerLastName: last,
         customerPhone: normalizedPhone,
