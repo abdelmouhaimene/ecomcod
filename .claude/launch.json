@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "shipping",
-      "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "set NODE_USE_ENV_PROXY=1&& pnpm --filter shipping dev"],
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "shipping", "dev"],
       "port": 3003
     },
     {

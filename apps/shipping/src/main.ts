@@ -3,10 +3,13 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
+import { applyEnvProxy } from './common/http-proxy.js';
 
 async function bootstrap() {
   // rawBody lets webhook handlers verify carrier signatures over the exact bytes.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  // .env files are loaded now; use the proxy if one is set and reachable.
+  await applyEnvProxy();
 
   // Carriers post both JSON and form-encoded webhooks.
   app.useBodyParser('urlencoded', { extended: true });
