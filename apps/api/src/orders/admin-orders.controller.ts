@@ -137,11 +137,25 @@ export class AdminOrdersController {
         return this.lifecycle.refreshShipment(id, actorOf(request));
     }
 
-    /** Carrier label: `{ url }` or the PDF itself. */
+    /**
+     * Carrier label, ready to print in the browser: the PDF itself, or a
+     * redirect when the carrier hosts the label (the shipping service answers
+     * `{ url }` then).
+     */
     @Get(':id/label')
     async label(@Param('id', ParseUUIDPipe) id: string, @Res() response: Response): Promise<void> {
         const label = await this.lifecycle.label(id);
+        if (label.contentType.includes('application/json')) {
+            const hosted = (JSON.parse(label.body.toString('utf8')) as { url?: unknown }).url;
+            if (typeof hosted === 'string' && /^https:\/\//i.test(hosted)) {
+                response.redirect(302, hosted);
+                return;
+            }
+        }
         response.setHeader('Content-Type', label.contentType);
+        if (label.contentType.includes('pdf')) {
+            response.setHeader('Content-Disposition', `inline; filename="label-${id}.pdf"`);
+        }
         response.send(label.body);
     }
 }

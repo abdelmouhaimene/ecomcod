@@ -2286,6 +2286,33 @@ textarea.field-input {
     color: #dc2626;
 }
 
+/* Products, tracking and label columns of the orders table. */
+.order-products {
+    display: block;
+    max-width: 220px;
+}
+
+.order-products > span:first-child {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.order-table .table-ref + .badge {
+    display: inline-block;
+    margin-block-start: 4px;
+}
+
+.order-table .table-ref {
+    display: block;
+    white-space: nowrap;
+}
+
+.order-table a.button {
+    white-space: nowrap;
+}
+
 .order-pager {
     display: flex;
     align-items: center;

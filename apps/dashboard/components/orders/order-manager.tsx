@@ -9,6 +9,7 @@ import {
     type OrderSource,
     type OrderStatus,
     type ShippingGeoReference,
+    type ShipmentStatus,
     type ShippingQuote,
 } from '@repo/types';
 import { AdminApiError, adminApi } from '../../lib/admin-api';
@@ -87,6 +88,65 @@ function inOneHour(): string {
 
 function StatusBadge({ status, t }: { status: OrderStatus; t: Translate }): React.JSX.Element {
     return <span className={`badge order-status ${STATUS_TONE[status]}`}>{t(STATUS_KEYS[status])}</span>;
+}
+
+const SHIPMENT_TONE: Record<ShipmentStatus, string> = {
+    PENDING: 'muted',
+    READY: 'info',
+    PICKED_UP: 'info',
+    IN_TRANSIT: 'info',
+    OUT_FOR_DELIVERY: 'info',
+    AT_STOP_DESK: 'info',
+    DELIVERED: 'success',
+    DELIVERY_FAILED: 'warning',
+    RETURNING: 'warning',
+    RETURNED: 'danger',
+    CANCELLED: 'muted',
+    UNKNOWN: 'muted',
+};
+
+const PRODUCTS_SHOWN = 2;
+
+/** Product lines of an order, "name × qty", the first few then "+n". */
+function OrderProducts({ order }: { order: AdminOrder }): React.JSX.Element {
+    const lines = order.items.map((item) => `${item.productName} × ${item.quantity}`);
+    if (lines.length === 0) return <span>-</span>;
+    return (
+        <span className="order-products" title={lines.join('\n')}>
+            {lines.slice(0, PRODUCTS_SHOWN).map((line, index) => (
+                <span key={index} className={index === 0 ? undefined : 'order-sub'}>
+                    {line}
+                </span>
+            ))}
+            {lines.length > PRODUCTS_SHOWN ? <span className="order-sub">+{lines.length - PRODUCTS_SHOWN}</span> : null}
+        </span>
+    );
+}
+
+/** Tracking number and the carrier's own status of the parcel. */
+function OrderTracking({ order, t }: { order: AdminOrder; t: Translate }): React.JSX.Element {
+    if (!order.trackingNumber) {
+        if (order.status === 'CONFIRMED') {
+            return order.shippingError ? (
+                <span className="order-sub danger" title={order.shippingError}>{t('ordCarrierError')}</span>
+            ) : (
+                <span className="order-sub">{t('ordNotSent')}</span>
+            );
+        }
+        return <span className="order-sub">-</span>;
+    }
+    const status = order.shipmentStatus ?? 'UNKNOWN';
+    return (
+        <>
+            <span className="table-ref">{order.trackingNumber}</span>
+            <span
+                className={`badge order-status ${SHIPMENT_TONE[status]}`}
+                title={[order.shipmentRawStatus, order.shipmentMessage].filter(Boolean).join(' · ') || undefined}
+            >
+                {t(`shipSt${status}` as TranslationKey)}
+            </span>
+        </>
+    );
 }
 
 export function OrderManager(): React.JSX.Element {
@@ -223,10 +283,15 @@ export function OrderManager(): React.JSX.Element {
                                 <tr>
                                     <th>{t('ordOrder')}</th>
                                     <th>{t('ordCustomer')}</th>
+                                    <th>{t('ordProducts')}</th>
                                     <th>{t('ordDestination')}</th>
                                     <th>{t('ordDelivery')}</th>
+                                    <th>{t('ordTracking')}</th>
                                     <th className="text-right">{t('ordTotal')}</th>
                                     <th>{t('status')}</th>
+                                    <th>
+                                        <span className="sr-only">{t('ordLabel')}</span>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -249,6 +314,9 @@ export function OrderManager(): React.JSX.Element {
                                             <span className="order-sub">{order.customerPhone ?? ''}</span>
                                         </td>
                                         <td>
+                                            <OrderProducts order={order} />
+                                        </td>
+                                        <td>
                                             {order.communeName ?? '-'}
                                             <span className="order-sub">{order.wilayaName ?? ''}</span>
                                         </td>
@@ -260,8 +328,10 @@ export function OrderManager(): React.JSX.Element {
                                                     : order.deliveryType === 'HOME'
                                                       ? t('ordHome')
                                                       : ''}
-                                                {order.trackingNumber ? ` · ${order.trackingNumber}` : ''}
                                             </span>
+                                        </td>
+                                        <td>
+                                            <OrderTracking order={order} t={t} />
                                         </td>
                                         <td className="table-price text-right">{formatMoney(order.total, locale)}</td>
                                         <td>
@@ -276,6 +346,22 @@ export function OrderManager(): React.JSX.Element {
                                                 <span className="order-sub danger">{t('ordCarrierError')}</span>
                                             ) : order.paymentStatus !== 'UNPAID' ? (
                                                 <span className="order-sub">{t(PAYMENT_KEYS[order.paymentStatus])}</span>
+                                            ) : null}
+                                        </td>
+                                        <td>
+                                            {order.trackingNumber && order.shipmentStatus !== 'CANCELLED' ? (
+                                                <a
+                                                    className="button secondary small"
+                                                    href={adminApi.orderLabelUrl(order.id)}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    title={`${t('ordPrintLabel')} · ${order.trackingNumber}`}
+                                                    // Opening the label must not also open the order drawer.
+                                                    onClick={(event) => event.stopPropagation()}
+                                                    onKeyDown={(event) => event.stopPropagation()}
+                                                >
+                                                    {t('ordPrintLabel')}
+                                                </a>
                                             ) : null}
                                         </td>
                                     </tr>
