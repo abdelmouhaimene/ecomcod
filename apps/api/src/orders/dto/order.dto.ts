@@ -130,9 +130,9 @@ export class OrderDto implements OrderPayload {
     @Type(() => OrderItemDto)
     items: OrderItemDto[];
 
+    // An empty list means "no offers" (the storefront sends [] for a plain bag).
     @IsOptional()
     @IsArray()
-    @ArrayNotEmpty()
     @uniqueOffers()
     @ValidateNested({ each: true })
     @Type(() => AppliedOfferDto)

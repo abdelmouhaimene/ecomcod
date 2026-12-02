@@ -301,18 +301,18 @@ export class EcotrackProvider extends BaseShippingProvider {
 
   /** Only before the order is validated for shipping. */
   async cancelShipment(trackingNumber: string): Promise<void> {
-    const { data } = await this.client().delete<{ success: boolean; message?: string }>(
+    // Ecotrack answers {"delete":"success"} or {"delete":"fail"}; some
+    // instances use {"success":true} or add a message.
+    const { data } = await this.client().delete<{ delete?: string; success?: boolean; message?: string }>(
       'delete/order',
       { query: { tracking: trackingNumber } },
     );
-    if (!data?.success) {
-      throw new CarrierRequestError(
-        this.code,
-        `${this.definition.name} cannot cancel this order: ${data?.message ?? 'already shipped'}`,
-        409,
-        data,
-      );
-    }
+    if (data?.success === true || data?.delete === 'success') return;
+    const reason = data?.message
+      ?? (data?.delete === 'fail'
+        ? 'refused by the carrier (it may already be validated for pickup)'
+        : `unexpected reply ${JSON.stringify(data)?.slice(0, 300)}`);
+    throw new CarrierRequestError(this.code, `${this.definition.name} cannot cancel this order: ${reason}`, 409, data);
   }
 
   async getLabel(trackingNumber: string): Promise<ProviderLabel> {

@@ -217,6 +217,13 @@ describe('EcotrackProvider', () => {
     const { provider } = setup(() => ({ body: { success: false, error: 10001, message: 'Commande non modifiable' } }));
     await expect(provider.cancelShipment('ECO1')).rejects.toThrow('Commande non modifiable');
   });
+
+  it('reads the {"delete": ...} reply of Ecotrack instances', async () => {
+    const ok = setup(() => ({ body: { delete: 'success' } }));
+    await expect(ok.provider.cancelShipment('ECO1')).resolves.toBeUndefined();
+    const refused = setup(() => ({ body: { delete: 'fail' } }));
+    await expect(refused.provider.cancelShipment('ECO1')).rejects.toThrow('refused by the carrier');
+  });
 });
 
 describe('Ecotrack helpers', () => {
