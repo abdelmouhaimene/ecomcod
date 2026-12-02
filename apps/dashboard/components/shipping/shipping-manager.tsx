@@ -467,19 +467,22 @@ function CarrierCard({ carrier, geo, canManage, onUpdated, onRemoved }: CarrierC
                         </label>
                     </div>
 
-                    <div className="field">
-                        <label className="field-label" htmlFor={`carrier-${carrier.code}-url`}>
-                            {t('shipBaseUrl')} ({t('shipOptional')})
-                        </label>
-                        <input
-                            id={`carrier-${carrier.code}-url`}
-                            className="field-input"
-                            value={form.baseUrl}
-                            placeholder={t('shipBaseUrlHint')}
-                            disabled={!canManage}
-                            onChange={(event) => setForm((current) => ({ ...current, baseUrl: event.target.value }))}
-                        />
-                    </div>
+                    {/* Ecotrack companies take their address in the "API URL" credential. */}
+                    {carrier.credentialFields.some((field) => field.key === 'apiUrl') ? null : (
+                        <div className="field">
+                            <label className="field-label" htmlFor={`carrier-${carrier.code}-url`}>
+                                {t('shipBaseUrl')} ({t('shipOptional')})
+                            </label>
+                            <input
+                                id={`carrier-${carrier.code}-url`}
+                                className="field-input"
+                                value={form.baseUrl}
+                                placeholder={t('shipBaseUrlHint')}
+                                disabled={!canManage}
+                                onChange={(event) => setForm((current) => ({ ...current, baseUrl: event.target.value }))}
+                            />
+                        </div>
+                    )}
 
                     {account ? (
                         carrier.capabilities.webhooks ? (

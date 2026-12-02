@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { CredentialsCipher } from '../common/crypto/credentials-cipher.service.js';
 import { safeEqual } from '../common/crypto/safe-equal.js';
 import { ProviderRegistry } from '../providers/provider-registry.service.js';
+import { normalizeCredentials } from '../providers/carrier-catalog.js';
 import type { CarrierDefinition, ShippingProvider } from '../providers/shipping-provider.js';
 import type { UpsertCarrierAccountDto } from './dto/carrier-account.dto.js';
 import { CarrierAccount } from './entities/carrier-account.entity.js';
@@ -85,8 +86,14 @@ export class CarriersService {
         if (value.trim()) merged[key] = value.trim();
         else delete merged[key];
       }
+      let cleaned: Record<string, string>;
+      try {
+        cleaned = normalizeCredentials(definition, merged);
+      } catch (error) {
+        throw new BadRequestException((error as Error).message);
+      }
       account.credentialsEncrypted =
-        Object.keys(merged).length > 0 ? this.cipher.encrypt(merged) : null;
+        Object.keys(cleaned).length > 0 ? this.cipher.encrypt(cleaned) : null;
       // New credentials have not been verified yet.
       account.lastVerifiedAt = null;
     }

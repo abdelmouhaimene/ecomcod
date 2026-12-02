@@ -50,7 +50,8 @@ export const TERMINAL_SHIPMENT_STATUSES: readonly ShipmentStatus[] = [
 ];
 
 /** Software platform behind a carrier; carriers on one platform share an adapter. */
-export const CARRIER_PLATFORMS = ['YALIDINE', 'ECOTRACK', 'ZR_EXPRESS', 'NOEST'] as const;
+/** Software platforms; several companies can share one (all Ecotrack companies). */
+export const CARRIER_PLATFORMS = ['YALIDINE', 'ECOTRACK', 'ZR_EXPRESS'] as const;
 export type CarrierPlatform = (typeof CARRIER_PLATFORMS)[number];
 
 export interface CarrierCredentialField {
