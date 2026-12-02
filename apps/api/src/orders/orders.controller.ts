@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
 import type { PublicOrder } from '@repo/types';
 import type { Request } from 'express';
+import { clientIp, userAgentOf } from '../common/request-context.js';
 import { SessionGuard, type RequestWithUser } from '../auth/shared/session.guard.js';
 import { SESSION_COOKIE, SessionService } from '../auth/shared/session.service.js';
 import { OrderDto } from './dto/order.dto.js';
@@ -29,7 +30,9 @@ export class OrdersController {
     async create(@Body() dto: OrderDto, @Req() request: Request): Promise<PublicOrder<Date>> {
         const userId = await this.optionalUserId(request);
         const actor: OrderActor = { type: 'CUSTOMER', id: userId, name: null };
-        return this.orders.create({ ...dto, source: 'WEB' }, actor, userId);
+        // IP and user agent let ad platforms match the order to the ad click.
+        const attribution = { ...dto.attribution, ip: clientIp(request), userAgent: userAgentOf(request) };
+        return this.orders.create({ ...dto, source: 'WEB', attribution }, actor, userId);
     }
 
     /** The signed-in customer's orders, newest first. */

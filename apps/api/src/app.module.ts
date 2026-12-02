@@ -21,6 +21,7 @@ import { GalleryModule } from './gallery/gallery.module.js';
 import { PolicyModule } from './policy/policy.module.js';
 import { StoreModule } from './store/store.module.js';
 import { ShippingModule } from './shipping/shipping.module.js';
+import { TrackingModule } from './tracking/tracking.module.js';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { ShippingModule } from './shipping/shipping.module.js';
     PolicyModule,
     StoreModule,
     ShippingModule,
+    TrackingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

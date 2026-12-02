@@ -8,6 +8,7 @@ import { Offer } from '../offers/entities/offer.entity.js';
 import { ProductSku } from '../products/entities/product-sku.entity.js';
 import { Product } from '../products/entities/product.entity.js';
 import { ParcelService } from '../shipping/parcel.service.js';
+import { ConversionsService } from '../tracking/conversions.service.js';
 import { ShippingQuotesService } from '../shipping/shipping-quotes.service.js';
 import { StockMovement } from '../stock/entities/stock-movement.entity.js';
 import { OrderDto } from './dto/order.dto.js';
@@ -97,6 +98,7 @@ describe('OrdersService', () => {
     let acquire: ReturnType<typeof vi.fn>;
     let priceShipping: ReturnType<typeof vi.fn>;
     let forProducts: ReturnType<typeof vi.fn>;
+    let onOrderPlaced: ReturnType<typeof vi.fn>;
     let savedItems: Array<Record<string, unknown>>;
     let savedOrder: Record<string, unknown>;
 
@@ -173,6 +175,7 @@ describe('OrdersService', () => {
             })),
         };
         forProducts = vi.fn(async () => ({ weight: 7.5 }));
+        onOrderPlaced = vi.fn(async () => undefined);
         priceShipping = vi.fn(async () => ({
             carrierCode: 'yalidine',
             carrierName: 'Yalidine',
@@ -203,6 +206,7 @@ describe('OrdersService', () => {
                 { provide: LockService, useValue: { acquire } },
                 { provide: ShippingQuotesService, useValue: { price: priceShipping } },
                 { provide: ParcelService, useValue: { forProducts } },
+                { provide: ConversionsService, useValue: { onOrderPlaced } },
                 {
                     provide: DataSource,
                     useValue: {
@@ -219,6 +223,8 @@ describe('OrdersService', () => {
 
         expect(savedOrder).toMatchObject({ subtotal: 40, discount: 0, shippingCost: 5, total: 46 });
         expect(savedItems).toMatchObject([{ skuId: 'sku-a', quantity: 2, unitPrice: 20, kind: 'REGULAR' }]);
+        // Point-of-sale sales are not ad conversions.
+        expect(onOrderPlaced).not.toHaveBeenCalled();
         expect(manager.save).toHaveBeenCalledWith(
             StockMovement,
             expect.arrayContaining([
@@ -493,6 +499,12 @@ describe('OrdersService', () => {
             expect(savedOrder).toMatchObject({ status: 'NEW', stockState: 'NONE', paymentStatus: 'UNPAID' });
             expect(manager.save).not.toHaveBeenCalledWith(StockMovement, expect.anything());
             expect(manager.update).not.toHaveBeenCalled();
+        });
+
+        it('queues ad events in the order transaction with the checkout attribution', async () => {
+            await service.create(web({ attribution: { fbp: 'fb.1.1.2', sourceUrl: 'https://shop.test/checkout' } }));
+            expect(savedOrder).toMatchObject({ attribution: { fbp: 'fb.1.1.2' } });
+            expect(onOrderPlaced).toHaveBeenCalledWith(manager, expect.objectContaining({ status: 'NEW' }), expect.anything());
         });
 
         it('links the order to the signed-in customer', async () => {

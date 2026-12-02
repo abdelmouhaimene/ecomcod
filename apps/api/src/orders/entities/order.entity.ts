@@ -11,7 +11,7 @@ import {
     UpdateDateColumn,
 } from 'typeorm';
 import { numericTransformer } from '../../common/transformers.js';
-import type { OrderPaymentStatus, ShipmentStatus } from '@repo/types';
+import type { OrderPaymentStatus, ShipmentStatus, TrackingAttribution } from '@repo/types';
 import type { User } from '../../users/entities/user.entity.js';
 import type { OrderItem } from './order-item.entity.js';
 
@@ -202,6 +202,13 @@ export class Order {
 
     @Column({ type: 'varchar', length: 200, nullable: true })
     stopDeskName: string | null;
+
+    /**
+     * Ad click ids, pixel cookies, IP and user agent captured at checkout, so
+     * conversions sent later (confirmation, delivery) still match the ad click.
+     */
+    @Column({ type: 'jsonb', nullable: true })
+    attribution: (TrackingAttribution & { ip?: string | null; userAgent?: string | null }) | null;
 
     @ManyToOne('User', { onDelete: 'SET NULL', nullable: true })
     @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_orders_user' })

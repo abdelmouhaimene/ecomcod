@@ -1,4 +1,5 @@
 import type { ShipmentStatus } from '../shipping/shippingType.js';
+import type { TrackingAttribution } from '../tracking/trackingType.js';
 
 /**
  * Customer and POS order contracts. The API calculates all prices from the
@@ -101,6 +102,8 @@ export interface OrderPayload {
      */
     baseShippingCost?: number;
     taxAmount?: number;
+    /** Web only: ad click ids and pixel cookies, for server-side conversions. */
+    attribution?: TrackingAttribution | null;
 }
 
 export interface PublicOrderItem<TDate = string> {

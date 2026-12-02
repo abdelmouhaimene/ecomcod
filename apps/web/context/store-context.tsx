@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import type { AppliedOfferSelectionPayload } from '@repo/types';
+import { trackEvent } from '../lib/tracking/tracker';
 
 export interface CartItem {
   /** Real database SKU id used by the order API. */
@@ -295,6 +296,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const addToCart = (item: Omit<CartItem, 'quantity'>, quantity = 1) => {
     if (!item.skuId || quantity < 1) return;
     const added = Math.floor(quantity);
+    trackEvent('AddToCart', {
+      value: item.price * added,
+      contents: [{ id: item.productId, name: item.name, quantity: added, price: item.price }],
+    });
     setCart((prev) => {
       const existing = prev.find((entry) => entry.skuId === item.skuId);
       if (existing) {

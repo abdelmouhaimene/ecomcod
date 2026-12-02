@@ -36,4 +36,10 @@ export const configValidationSchema = Joi.object({
   // while the key is empty; it must equal the shipping INTERNAL_API_KEY.
   SHIPPING_URL: Joi.string().uri().default('http://localhost:3003/v1'),
   SHIPPING_INTERNAL_API_KEY: Joi.string().allow('').default(''),
+
+  // 32-byte key (64 hex chars or base64) encrypting ad platform tokens at rest.
+  // Server-side ad events cannot be configured while it is empty.
+  SECRETS_ENCRYPTION_KEY: Joi.string().allow('').default(''),
+  // How often queued ad events are delivered; 0 turns delivery off.
+  TRACKING_DISPATCH_INTERVAL_S: Joi.number().min(0).default(5),
 }).unknown(true);

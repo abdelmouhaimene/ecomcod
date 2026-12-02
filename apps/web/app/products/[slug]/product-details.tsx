@@ -1,5 +1,6 @@
 'use client';
 
+import { trackEvent } from '../../../lib/tracking/tracker';
 import * as React from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -116,6 +117,15 @@ export default function ProductDetails() {
   const [addedToast, setAddedToast] = React.useState(false);
 
   const currency = tCommon('currency');
+
+  // One ViewContent per product shown.
+  React.useEffect(() => {
+    if (!product) return;
+    trackEvent('ViewContent', {
+      value: product.price,
+      contents: [{ id: product.id, name: product.name, quantity: 1, price: product.price }],
+    }, product.id);
+  }, [product?.id]);
 
   React.useEffect(() => {
     let cancelled = false;

@@ -8,6 +8,7 @@ import { Offer } from '../offers/entities/offer.entity.js';
 import { ProductSku } from '../products/entities/product-sku.entity.js';
 import { Product } from '../products/entities/product.entity.js';
 import { ShippingModule } from '../shipping/shipping.module.js';
+import { TrackingModule } from '../tracking/tracking.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { StockMovement } from '../stock/entities/stock-movement.entity.js';
 import { AdminOrdersController } from './admin-orders.controller.js';
@@ -27,6 +28,7 @@ import { Order } from './entities/order.entity.js';
         TypeOrmModule.forFeature([Order, OrderItem, OrderEvent, Offer, ProductSku, Product, StockMovement, Admin]),
         forwardRef(() => SessionModule),
         ShippingModule,
+        TrackingModule,
         // SessionGuard (customer routes) needs UsersService.
         forwardRef(() => UsersModule),
     ],

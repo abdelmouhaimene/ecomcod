@@ -17,6 +17,7 @@ import {
     ValidateNested,
 } from 'class-validator';
 import { ORDER_DELIVERY_TYPES, ORDER_SOURCES } from '../entities/order.entity.js';
+import { TrackingAttributionDto } from '../../tracking/dto/tracking.dto.js';
 import type { OrderPayload, OrderShippingPayload } from '@repo/types';
 
 const trimString = ({ value }: { value: unknown }): unknown =>
@@ -218,4 +219,10 @@ export class OrderDto implements OrderPayload {
     @Min(0)
     @twoDecimalPlaces()
     taxAmount?: number;
+
+    /** Web only: ad click ids and pixel cookies for server-side conversions. */
+    @IsOptional()
+    @ValidateNested()
+    @Type(() => TrackingAttributionDto)
+    attribution?: TrackingAttributionDto | null;
 }

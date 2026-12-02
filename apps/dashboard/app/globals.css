@@ -2425,3 +2425,41 @@ textarea.field-input {
         gap: 2px;
     }
 }
+
+/* Ads & pixels */
+.pixel-error {
+    color: var(--danger, #dc2626);
+}
+
+.pixel-test {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.pixel-test .ship-inline .field-input {
+    max-width: 260px;
+}
+
+.pixel-response {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.72rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 120px;
+    overflow: auto;
+}
+
+.pixel-detail {
+    max-width: 320px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    word-break: break-word;
+}
+
+.section-card .toolbar-actions select.field-input {
+    width: auto;
+}

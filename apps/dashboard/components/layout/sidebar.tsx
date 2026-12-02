@@ -118,6 +118,17 @@ const navItems: NavItem[] = [
         ),
     },
     {
+        href: '/tracking',
+        labelKey: 'navTracking',
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 19.5V5M4 19.5h16" />
+                <path d="m7.5 15 4-4.5 3 3L20 7" />
+                <path d="M16 7h4v4" />
+            </svg>
+        ),
+    },
+    {
         href: '/faq',
         labelKey: 'navFaq',
         icon: (

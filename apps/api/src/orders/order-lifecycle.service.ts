@@ -15,6 +15,7 @@ import {
     type ShipmentStatusEvent,
 } from '@repo/types';
 import { Brackets, DataSource, In, type EntityManager, type Repository } from 'typeorm';
+import { ConversionsService } from '../tracking/conversions.service.js';
 import { ParcelService } from '../shipping/parcel.service.js';
 import { ShippingQuotesService } from '../shipping/shipping-quotes.service.js';
 import { ShippingClient } from '../shipping/shipping.client.js';
@@ -86,6 +87,7 @@ export class OrderLifecycleService {
         private readonly shipping: ShippingClient,
         private readonly quotes: ShippingQuotesService,
         private readonly parcels: ParcelService,
+        private readonly conversions: ConversionsService,
     ) { }
 
     // ----------------------------------------------------------------- reading
@@ -536,6 +538,8 @@ export class OrderLifecycleService {
         if (eventType === 'STATUS' || from !== to) {
             await this.history.record(order.id, { type: 'STATUS', actor, fromStatus: from, toStatus: to, message }, manager);
         }
+        // Purchases counted at confirmation/delivery are queued with the status change.
+        if (from !== to) await this.conversions.onOrderStatus(manager, order, to);
     }
 
     private async restoreStock(manager: EntityManager, order: Order, actor: OrderActor): Promise<StockTouch> {

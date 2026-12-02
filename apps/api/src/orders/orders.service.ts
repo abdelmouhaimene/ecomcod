@@ -12,6 +12,7 @@ import { Offer } from '../offers/entities/offer.entity.js';
 import { ProductSku } from '../products/entities/product-sku.entity.js';
 import { ParcelService } from '../shipping/parcel.service.js';
 import { ShippingQuotesService, type PricedShipping } from '../shipping/shipping-quotes.service.js';
+import { ConversionsService } from '../tracking/conversions.service.js';
 import { OrderDto } from './dto/order.dto.js';
 import { OrderItem } from './entities/order-item.entity.js';
 import { Order } from './entities/order.entity.js';
@@ -97,6 +98,7 @@ export class OrdersService {
         private readonly history: OrderEventsService,
         private readonly shippingQuotes: ShippingQuotesService,
         private readonly parcels: ParcelService,
+        private readonly conversions: ConversionsService,
     ) { }
 
     toPublic(order: Order): PublicOrderWithDates {
@@ -248,10 +250,11 @@ export class OrdersService {
                         stopDeskName: shipping?.stopDeskName ?? null,
                         confirmedAt: isPos ? now : null,
                         confirmedById: isPos && actor.type === 'ADMIN' ? actor.id : null,
+                        attribution: isPos ? null : (dto.attribution ?? null),
                     }),
                 );
 
-                await manager.save(
+                const items = await manager.save(
                     OrderItem,
                     plan.lines.map((line) =>
                         manager.create(OrderItem, {
@@ -280,6 +283,9 @@ export class OrdersService {
                     },
                     manager,
                 );
+
+                // Same transaction: the ad event exists exactly when the order does.
+                if (!isPos) await this.conversions.onOrderPlaced(manager, order, items);
 
                 if (isPos) {
                     touch = await this.stock.deduct(manager, order.id, plan.required);

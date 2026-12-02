@@ -9,6 +9,8 @@ import { useStore } from '../../context/store-context';
 import type { DeliveryType, ShippingQuote } from '@repo/types';
 import { ApiError, catalogApi } from '../../lib/api';
 import { formatPrice } from '../../lib/catalog';
+import { currentAttribution } from '../../lib/tracking/attribution';
+import { trackEvent } from '../../lib/tracking/tracker';
 import {
   communesForWilaya,
   fetchLocationData,
@@ -82,6 +84,17 @@ export function CheckoutView({ mode }: { mode: CheckoutMode }) {
   const [isPlacingOrder, setIsPlacingOrder] = React.useState(false);
 
   const currency = tCommon('currency');
+
+  // One InitiateCheckout per visit of this page with a non-empty order.
+  const checkoutTracked = React.useRef(false);
+  React.useEffect(() => {
+    if (checkoutTracked.current || totalCount === 0) return;
+    checkoutTracked.current = true;
+    const contents = isOfferCheckout
+      ? (store.offerCheckout?.items ?? []).map((item) => ({ id: item.productId, name: item.name, quantity: item.quantity, price: item.unitPrice }))
+      : cart.map((item) => ({ id: item.productId, name: item.name, quantity: item.quantity, price: item.price }));
+    trackEvent('InitiateCheckout', { value: subtotal, contents }, mode);
+  }, [totalCount]);
   const fieldClass =
     'w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/50 text-on-surface font-body-sm text-body-sm focus:outline-none focus:border-primary-container disabled:opacity-60';
 
@@ -280,6 +293,7 @@ export function CheckoutView({ mode }: { mode: CheckoutMode }) {
         wilayaName: localizedLocationName(selectedWilaya, locale),
         communeCode: selectedCommune.code,
         communeName: localizedLocationName(selectedCommune, locale),
+        attribution: currentAttribution(),
         shipping: {
           carrierCode: selectedQuote.carrierCode,
           deliveryType: selectedQuote.deliveryType,

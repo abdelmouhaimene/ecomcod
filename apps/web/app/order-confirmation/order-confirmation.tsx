@@ -7,6 +7,10 @@ import { useTranslations } from 'next-intl';
 import type { PublicOrder } from '@repo/types';
 import { catalogApi } from '../../lib/api';
 import { formatPrice } from '../../lib/catalog';
+import { trackOrderPlaced } from '../../lib/tracking/tracker';
+
+/** Only a fresh order counts as a conversion, not a later visit of the page. */
+const FRESH_ORDER_MS = 60 * 60 * 1000;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -57,6 +61,33 @@ export default function OrderConfirmation() {
           return;
         }
         setOrder(result);
+        if (result.status === 'NEW' && Date.now() - new Date(result.createdAt).getTime() < FRESH_ORDER_MS) {
+          const units = new Map<string, { name: string; quantity: number; total: number }>();
+          for (const item of result.items) {
+            const line = units.get(item.productId) ?? { name: item.productName, quantity: 0, total: 0 };
+            line.quantity += item.quantity;
+            line.total += item.quantity * item.unitPrice;
+            units.set(item.productId, line);
+          }
+          trackOrderPlaced({
+            id: result.id,
+            orderNumber: result.orderNumber,
+            value: Math.max(0, result.subtotal - result.discount),
+            contents: [...units.entries()].map(([id, line]) => ({
+              id,
+              name: line.name,
+              quantity: line.quantity,
+              price: line.quantity > 0 ? Math.round((line.total / line.quantity) * 100) / 100 : 0,
+            })),
+            customer: {
+              phone: result.customerPhone,
+              firstName: result.customerFirstName,
+              lastName: result.customerLastName,
+              city: result.communeName,
+              state: result.wilayaName,
+            },
+          });
+        }
       })
       .catch(() => {
         if (!cancelled) setNotice(t('detailsUnavailable'));

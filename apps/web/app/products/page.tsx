@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import type { PaginatedProducts, PublicCategory } from '@repo/types';
 import { ProductCard } from '../../components/catalog/product-card';
 import { catalogApi } from '../../lib/api';
+import { TrackOnView } from '../../components/tracking/tracking-provider';
 
 const PAGE_SIZE = 9;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -70,6 +71,7 @@ export default async function ProductsPage({
 
   return (
     <main className="w-full px-margin max-w-7xl mx-auto pt-6 pb-12 space-y-5">
+      {q && <TrackOnView name="Search" trackKey={q} searchString={q} />}
       <header className="space-y-1.5">
         <span className="font-label-caps text-label-caps text-primary tracking-widest uppercase block">
           {t('eyebrow')}

@@ -4,6 +4,12 @@ import {
   type AdminLoginResponse,
   type ApiErrorResponse,
   type AdminOrder,
+  type AdminTrackingEventList,
+  type AdminTrackingEventQuery,
+  type AdminTrackingPixel,
+  type TrackingEventName,
+  type TrackingPixelPayload,
+  type TrackingTestResult,
   type AdminOrderList,
   type AdminOrderListQuery,
   type CarrierAccountPayload,
@@ -208,6 +214,26 @@ export const adminApi = {
   orderLabelUrl: (id: string) => apiUrl(orderPath(id, 'label')),
 
   // Shipping companies (all active admins may read; system/manager may change).
+  listTrackingPixels: () => adminFetch<AdminTrackingPixel[]>('/v1/admin/tracking/pixels'),
+  createTrackingPixel: (payload: TrackingPixelPayload) =>
+    adminFetch<AdminTrackingPixel>('/v1/admin/tracking/pixels', { method: 'POST', body: payload }),
+  updateTrackingPixel: (id: string, payload: TrackingPixelPayload) =>
+    adminFetch<AdminTrackingPixel>(`/v1/admin/tracking/pixels/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  removeTrackingPixel: (id: string) =>
+    adminFetch<void>(`/v1/admin/tracking/pixels/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  testTrackingPixel: (id: string, eventName: TrackingEventName) =>
+    adminFetch<TrackingTestResult>(`/v1/admin/tracking/pixels/${encodeURIComponent(id)}/test`, {
+      method: 'POST',
+      body: { eventName },
+    }),
+  listTrackingEvents: (query: AdminTrackingEventQuery) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== '') params.set(key, String(value));
+    const serialized = params.toString();
+    return adminFetch<AdminTrackingEventList>(`/v1/admin/tracking/events${serialized ? `?${serialized}` : ''}`);
+  },
+  retryTrackingEvents: (payload: { ids?: string[]; pixelId?: string }) =>
+    adminFetch<{ requeued: number }>('/v1/admin/tracking/events/retry', { method: 'POST', body: payload }),
   shippingGeography: () => adminFetch<ShippingGeoReference>('/v1/admin/shipping/geography'),
   listCarriers: () => adminFetch<CarrierSummary[]>('/v1/admin/shipping/carriers'),
   saveCarrier: (code: string, payload: CarrierAccountPayload) =>
