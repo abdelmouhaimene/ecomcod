@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CarrierAccountSettings, CarrierPlatform } from '@repo/types';
+import { BaseShippingProvider } from './base-provider.js';
 import { CARRIER_CATALOG, findCarrier, resolveBaseUrl } from './carrier-catalog.js';
 import { CarrierHttpClient } from './carrier-http.client.js';
 import { MemoryProviderCache, type ProviderCache } from './provider-cache.js';
@@ -9,11 +10,20 @@ import { createYalidineProvider } from './platforms/yalidine/yalidine.provider.j
 import { createZrExpressProvider } from './platforms/zr-express/zr-express.provider.js';
 import type { CarrierDefinition, ProviderFactory, ShippingProvider } from './shipping-provider.js';
 
+/** Platform whose adapter is not written yet: every call reports "not supported". */
+class UpcomingProvider extends BaseShippingProvider {
+  protected readonly statusMap = {};
+}
+const createUpcomingProvider: ProviderFactory = (init) => new UpcomingProvider(init);
+
 /** One adapter per platform; a new platform only needs an entry here. */
 const FACTORIES: Record<CarrierPlatform, ProviderFactory> = {
   YALIDINE: createYalidineProvider,
   ECOTRACK: createEcotrackProvider,
   ZR_EXPRESS: createZrExpressProvider,
+  NOEST: createUpcomingProvider,
+  ZIMOU: createUpcomingProvider,
+  MAYSTRO: createUpcomingProvider,
 };
 
 export interface ProviderAccountInput {

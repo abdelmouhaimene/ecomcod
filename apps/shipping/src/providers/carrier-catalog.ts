@@ -67,8 +67,6 @@ const ECOTRACK_COMPANIES: Array<{ code: string; name: string; defaultUrl: string
   { code: 'anderson', name: 'Anderson Express', defaultUrl: 'https://anderson-ecommerce.ecotrack.dz' },
   { code: 'dhd', name: 'DHD Livraison', defaultUrl: null },
   { code: 'ba_consult', name: 'BA Consult', defaultUrl: null },
-  { code: 'noest', name: 'NOEST Express', defaultUrl: null },
-  { code: 'zimou', name: 'Zimou Express', defaultUrl: null },
 ];
 
 /**
@@ -113,15 +111,70 @@ export const CARRIER_CATALOG: readonly CarrierDefinition[] = [
     implemented: false,
   },
   {
+    // The ZR platform, not the old Procolis API (procolis.com), which no
+    // longer creates parcels for ZR accounts. Written from the API docs; to be
+    // checked with "Test connection" once the store has ZR API credentials.
     code: 'zr_express',
     name: 'ZR Express',
     platform: 'ZR_EXPRESS',
-    baseUrl: 'https://procolis.com/api_v1',
+    baseUrl: 'https://api.zrexpress.app/api/v1',
     credentialFields: [
-      { key: 'token', label: 'Token', secret: true, required: true },
-      { key: 'key', label: 'Key', secret: true, required: true },
+      {
+        key: 'tenantId',
+        label: 'Tenant ID',
+        secret: false,
+        required: true,
+        help: 'ZR Express portal > API Rest (a UUID like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).',
+      },
+      {
+        key: 'apiKey',
+        label: 'API key',
+        secret: true,
+        required: true,
+        help: 'ZR Express portal > API Rest > Token API > "Créer un nouveau token" (shown once).',
+      },
+      {
+        key: 'webhookSecret',
+        label: 'Webhook signing secret',
+        secret: true,
+        required: false,
+        help: 'whsec_... secret of the webhook endpoint created in ZR for the URL below; used to verify each call.',
+      },
     ],
-    capabilities: { ...FULL_CAPABILITIES, webhooks: false },
+    capabilities: FULL_CAPABILITIES,
+    implemented: true,
+  },
+  // Coming soon: each runs its own API (NOEST and Zimou left Ecotrack), so
+  // each needs its own adapter. Addresses and credential names are from
+  // their public docs and must be checked with a real account first.
+  {
+    code: 'noest',
+    name: 'NOEST Express',
+    platform: 'NOEST',
+    baseUrl: 'https://app.noest-dz.com/api/public',
+    credentialFields: [
+      { key: 'apiToken', label: 'API token', secret: true, required: true },
+      { key: 'userGuid', label: 'User GUID', secret: false, required: true },
+    ],
+    capabilities: FULL_CAPABILITIES,
+    implemented: false,
+  },
+  {
+    code: 'zimou',
+    name: 'Zimou Express',
+    platform: 'ZIMOU',
+    baseUrl: 'https://zimou.express/api',
+    credentialFields: [{ key: 'apiToken', label: 'API token', secret: true, required: true }],
+    capabilities: FULL_CAPABILITIES,
+    implemented: false,
+  },
+  {
+    code: 'maystro',
+    name: 'Maystro Delivery',
+    platform: 'MAYSTRO',
+    baseUrl: 'https://backend.maystro-delivery.com/api',
+    credentialFields: [{ key: 'apiToken', label: 'API token', secret: true, required: true }],
+    capabilities: FULL_CAPABILITIES,
     implemented: false,
   },
   ...ECOTRACK_COMPANIES.map(
