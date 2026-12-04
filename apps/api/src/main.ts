@@ -7,13 +7,10 @@ import path from 'node:path';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
-import { applyEnvProxy } from './common/http-proxy.js';
 import { securityHeaders } from './common/security-headers.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  // .env files are loaded now; use the proxy if one is set and reachable.
-  await applyEnvProxy();
 
   const config = app.get(ConfigService);
   const corsOrigins = (
