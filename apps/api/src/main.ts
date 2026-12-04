@@ -8,6 +8,7 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { applyEnvProxy } from './common/http-proxy.js';
+import { securityHeaders } from './common/security-headers.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -26,6 +27,8 @@ async function bootstrap() {
   const trustedProxies = Number(config.get('TRUST_PROXY') ?? 0);
   if (trustedProxies > 0) app.set('trust proxy', trustedProxies);
 
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
   app.use(cookieParser());
   app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
