@@ -358,7 +358,8 @@
     "agencyRequired": "Please choose a pickup agency.",
     "shippingPending": "Choose delivery",
     "offerOrder": "Limited offer",
-    "noOfferSelected": "No offer selected. Open an offer to order it."
+    "noOfferSelected": "No offer selected. Open an offer to order it.",
+    "errorTooManyOrders": "You have placed several orders in a short time. Please wait a little, or call us to complete your order."
   },
   "tracking": {
     "vaultBadge": "DISPATCH VAULT",

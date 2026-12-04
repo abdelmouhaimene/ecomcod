@@ -15,6 +15,8 @@ export type CheckoutErrorKey =
   | 'errorOfferInvalid'
   | 'errorDeliveryUnavailable'
   | 'errorDeliveryDown'
+  | 'errorTooManyOrders'
+  | 'phoneInvalid'
   | 'deliveryRequired'
   | 'communeRequired'
   | 'firstNameRequired';
@@ -30,7 +32,8 @@ const RULES: Array<[RegExp, CheckoutErrorKey]> = [
   [/shipping service is unavailable/i, 'errorDeliveryDown'],
   [/delivery option is (unavailable|not available)/i, 'errorDeliveryUnavailable'],
   [/choose a delivery option/i, 'deliveryRequired'],
-  [/wilaya and a commune/i, 'communeRequired'],
+  [/wilaya and a commune|does not belong to the selected wilaya/i, 'communeRequired'],
+  [/phone number is required|valid algerian mobile/i, 'phoneInvalid'],
   [/first name and last name/i, 'firstNameRequired'],
   [/insufficient stock|requested quantity/i, 'errorOutOfStock'],
   [/no longer available|skus? (were )?not found|sku product not found/i, 'errorItemUnavailable'],
@@ -41,6 +44,8 @@ export function checkoutError(cause: unknown): CheckoutError {
   // fetch rejects with a TypeError when the API cannot be reached at all.
   if (!(cause instanceof ApiError)) return { key: 'errorNetwork' };
   if (cause.status === 409) return { key: 'errorOutOfStock' };
+  // Rate limit on orders (per connection and per phone number).
+  if (cause.status === 429) return { key: 'errorTooManyOrders' };
   if (cause.status === 503) return { key: 'errorDeliveryDown' };
 
   const message = cause.message.trim();

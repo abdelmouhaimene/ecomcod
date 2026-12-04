@@ -358,7 +358,8 @@
     "agencyRequired": "Veuillez choisir une agence de retrait.",
     "shippingPending": "À choisir",
     "offerOrder": "Offre limitée",
-    "noOfferSelected": "Aucune offre sélectionnée. Ouvrez une offre pour la commander."
+    "noOfferSelected": "Aucune offre sélectionnée. Ouvrez une offre pour la commander.",
+    "errorTooManyOrders": "Vous avez passé plusieurs commandes en peu de temps. Patientez un peu ou appelez-nous pour finaliser votre commande."
   },
   "tracking": {
     "vaultBadge": "COFFRE D'EXPÉDITION",
