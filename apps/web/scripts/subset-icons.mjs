@@ -8,6 +8,7 @@
 // Symbols names (in strings and JSX text of files using the icon font), then
 // asks Google Fonts for a font holding just those icons, all axes kept.
 
+import { Buffer } from 'node:buffer';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
