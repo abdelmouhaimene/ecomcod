@@ -20,6 +20,7 @@ describe('EmailAuthController', () => {
     create: ReturnType<typeof vi.fn>;
     cookieFor: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
+    endAllForUser: ReturnType<typeof vi.fn>;
     cookieOptions: Record<string, unknown>;
   };
   let users: {
@@ -44,6 +45,7 @@ describe('EmailAuthController', () => {
         ...(session.maxAge === null ? {} : { maxAge: session.maxAge }),
       })),
       destroy: vi.fn(async () => undefined),
+      endAllForUser: vi.fn(async () => 0),
       cookieOptions: { httpOnly: true, path: '/' },
     };
     users = {
@@ -142,6 +144,15 @@ describe('EmailAuthController', () => {
     expect(sessions.create).not.toHaveBeenCalled();
   });
 
+  it('signs out the other devices when the password changes', async () => {
+    const user = { id: 'u1' } as User;
+    const req = { cookies: { [SESSION_COOKIE]: 'current-token' } };
+
+    await controller.changePassword(user, { currentPassword: 'old', newPassword: 'newsecret456' }, req as never);
+
+    expect(sessions.endAllForUser).toHaveBeenCalledWith('u1', 'current-token');
+  });
+
   it('signs the user in after a password reset', async () => {
     const user = { id: 'u1', email: 'someone@gmail.com' } as User;
     authService.resetPassword.mockResolvedValueOnce({ user });
@@ -153,6 +164,8 @@ describe('EmailAuthController', () => {
       res as unknown as Response,
     );
 
+    // Every older session ends before the new one is issued.
+    expect(sessions.endAllForUser).toHaveBeenCalledWith('u1');
     expect(sessions.create).toHaveBeenCalledWith('u1', false);
     expect(res.cookie).toHaveBeenCalledWith(SESSION_COOKIE, 'token-1', {
       httpOnly: true,

@@ -94,6 +94,8 @@ export class EmailAuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.authService.resetPassword(dto);
+    // Whoever knew the old password is signed out everywhere.
+    await this.sessions.endAllForUser(result.user.id);
     this.issueSession(res, await this.sessions.create(result.user.id, false));
     return result;
   }
@@ -121,8 +123,12 @@ export class EmailAuthController {
   async changePassword(
     @CurrentUser() user: User,
     @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
   ) {
-    return this.authService.changePassword(user.id, dto);
+    const result = await this.authService.changePassword(user.id, dto);
+    // Other devices are signed out; this one stays signed in.
+    await this.sessions.endAllForUser(user.id, req.cookies?.[SESSION_COOKIE] as string | undefined);
+    return result;
   }
 
   @Post('logout')
