@@ -29,7 +29,8 @@ const spaceGrotesk = localFont({
 });
 
 const materialSymbols = localFont({
-  src: './fonts/MaterialSymbolsOutlined-Variable.woff2',
+  // Only the icons in use; rebuild with `node scripts/subset-icons.mjs` after adding one.
+  src: './fonts/MaterialSymbolsOutlined-Subset.woff2',
   weight: '100 700',
   variable: '--font-material-symbols',
   display: 'swap',
@@ -40,16 +41,29 @@ const FALLBACK_DESCRIPTION =
   'Architectural precision hardware and high-grade physical accoutrements crafted for discerning computational environments.';
 const FALLBACK_ICON = '/favicon.ico';
 
+/** Makes relative image and canonical URLs absolute for link previews. */
+const metadataBase = (() => {
+  try {
+    return new URL(process.env.SITE_URL || 'http://localhost:3000');
+  } catch {
+    return undefined;
+  }
+})();
+
 export async function generateMetadata(): Promise<Metadata> {
   try {
     const store = await catalogApi.getStore();
+    const name = store.name || FALLBACK_TITLE;
     return {
-      title: store.name || FALLBACK_TITLE,
+      metadataBase,
+      // Product pages set their own title: "Product | Store".
+      title: { default: name, template: `%s | ${name}` },
       description: store.description || FALLBACK_DESCRIPTION,
       icons: { icon: resolveMediaUrl(store.logo) || FALLBACK_ICON },
     };
   } catch {
     return {
+      metadataBase,
       title: FALLBACK_TITLE,
       description: FALLBACK_DESCRIPTION,
       icons: { icon: FALLBACK_ICON },

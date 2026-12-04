@@ -126,7 +126,7 @@ export function GallerySection() {
                     className="rounded-xl overflow-hidden bg-surface-container-lowest border border-outline-variant/40 h-full"
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden bg-surface-container">
-                      <img
+                      <img decoding="async"
                         src={resolveMediaUrl(photo.image)}
                         alt={t('imageAlt', { name: photo.name, location: photo.location })}
                         loading="lazy"

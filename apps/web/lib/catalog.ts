@@ -1,5 +1,5 @@
-import type { PublicProduct, PublicProductSku } from '@repo/types';
-import { API_URL } from './api';
+import type { PublicOffer, PublicProduct, PublicProductSku } from '@repo/types';
+import { API_URL, catalogApi } from './api';
 
 /**
  * Product image URLs are stored either as absolute links or as API-relative
@@ -56,4 +56,52 @@ export function getRating(product: PublicProduct): number | null {
   if (ratings.length === 0) return null;
   const total = ratings.reduce((sum, rating) => sum + rating, 0);
   return Math.min(5, Math.round((total / ratings.length) * 10) / 10);
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Product from its URL segment: the id, or for old links a name slug
+ * (`aura-pro-studio`) or reference, found with one catalog search.
+ */
+export async function findProduct(slug: string): Promise<PublicProduct | null> {
+  let decoded = slug;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {
+    // Keep the raw value if it is not valid percent-encoding.
+  }
+  if (!decoded) return null;
+
+  if (UUID_PATTERN.test(decoded)) {
+    try {
+      return await catalogApi.getProduct(decoded);
+    } catch {
+      return null;
+    }
+  }
+
+  const wanted = slugify(decoded);
+  try {
+    const { items } = await catalogApi.listProducts({ q: decoded.replace(/[-_]+/g, ' ').slice(0, 120), limit: 48 });
+    return (
+      items.find((product) =>
+        [product.id, product.ref, product.name].some(
+          (identifier) => identifier && slugify(identifier) === wanted,
+        ),
+      ) ?? null
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Products an offer is made of, so a page loads only those. */
+export function offerProductIds(offers: readonly PublicOffer[]): string[] {
+  const ids = new Set<string>();
+  for (const offer of offers) {
+    if (offer.singleRule) ids.add(offer.singleRule.productId);
+    for (const item of offer.packItems ?? []) ids.add(item.productId);
+  }
+  return [...ids];
 }

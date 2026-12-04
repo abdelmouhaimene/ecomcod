@@ -374,7 +374,7 @@ export function CheckoutView({ mode }: { mode: CheckoutMode }) {
                 >
                   <div className="w-16 h-16 rounded-lg bg-surface-container-low p-1 subtle-hairline flex-shrink-0 flex items-center justify-center">
                     {item.image ? (
-                      <img src={item.image} alt={item.name} className="w-full h-full object-contain" />
+                      <img loading="lazy" decoding="async" src={item.image} alt={item.name} className="w-full h-full object-contain" />
                     ) : (
                       <span className="material-symbols-outlined text-[24px] text-outline">
                         image
@@ -473,7 +473,7 @@ export function CheckoutView({ mode }: { mode: CheckoutMode }) {
                     {offer.items.map((item, index) => (
                       <div key={`${item.skuId}-${index}`} className="flex items-center gap-2">
                         {item.image ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={item.image}
                             alt={item.name}
                             className="w-8 h-8 rounded object-contain bg-surface-container-low flex-shrink-0"

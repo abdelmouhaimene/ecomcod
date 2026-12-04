@@ -12,6 +12,7 @@ import type { User } from '../users/entities/user.entity.js';
 import { CommentsService, type PublicCommentWithDates } from './comments.service.js';
 import { CreateCommentDto } from './dto/comment.dto.js';
 import { RateLimit } from '../common/rate-limit.js';
+import { PublicCache } from '../common/public-cache.js';
 
 /** Public testimonials; writes require a verified customer session. */
 @Controller({ path: 'comments', version: '1' })
@@ -19,6 +20,7 @@ export class PublicCommentsController {
     constructor(private readonly comments: CommentsService) { }
 
     @Get()
+    @PublicCache(60)
     findAll(): Promise<PublicCommentWithDates[]> {
         return this.comments.findApproved();
     }

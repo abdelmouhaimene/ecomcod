@@ -195,7 +195,7 @@ export function ClientAppraisals() {
                       <div className="mt-4 pt-3 border-t border-outline-variant/30 flex items-center space-x-3">
                         <div className="w-10 h-10 rounded-full border border-primary-container overflow-hidden bg-surface-container flex items-center justify-center">
                           {imageUrl ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={imageUrl}
                               alt={t('imageAlt', { name: comment.username })}
                               className="w-full h-full object-cover"

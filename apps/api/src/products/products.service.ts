@@ -238,6 +238,9 @@ export class ProductsService {
                     { familyId: dto.familyId },
                 );
             }
+            if (dto.ids?.length) {
+                query.andWhere('product.id IN (:...ids)', { ids: dto.ids });
+            }
             if (dto.q) {
                 query.andWhere(
                     '(product.name ILIKE :q OR product.ref ILIKE :q OR product.subtitle ILIKE :q OR product.description ILIKE :q OR category.name ILIKE :q OR family.name ILIKE :q)',

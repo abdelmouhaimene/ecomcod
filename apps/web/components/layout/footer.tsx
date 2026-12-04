@@ -25,7 +25,7 @@ export function Footer() {
           <div className="md:col-span-2 flex flex-col space-y-5">
             <div className="flex items-start gap-4">
               {store?.logo ? (
-                <img
+                <img loading="lazy" decoding="async"
                   src={resolveMediaUrl(store.logo)}
                   alt={store.name}
                   className="h-14 w-14 shrink-0 rounded-lg border border-outline-variant/40 bg-surface-container-lowest object-contain p-1.5"

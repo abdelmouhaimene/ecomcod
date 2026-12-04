@@ -141,7 +141,8 @@
       "imageAlt": "{name} in {location}"
     },
     "video": {
-      "embedTitle": "Featured store video"
+      "embedTitle": "Featured store video",
+      "play": "Play the video"
     },
     "footer": {
       "about": "Architectural precision hardware and high-grade physical accoutrements crafted for discerning computational environments.",

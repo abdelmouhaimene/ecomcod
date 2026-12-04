@@ -108,7 +108,12 @@ export interface ProductListQuery {
     q?: string;
     categoryId?: string;
     familyId?: string;
+    /** Only these products (at most MAX_PRODUCT_PAGE_SIZE), e.g. the ones an offer uses. */
+    ids?: string[];
 }
+
+/** Largest page the public catalog returns. */
+export const MAX_PRODUCT_PAGE_SIZE = 48;
 
 /** Envelope returned by `GET /v1/products`. */
 export interface PaginatedProducts<TDate = string> {

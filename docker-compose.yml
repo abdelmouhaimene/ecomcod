@@ -137,6 +137,10 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
+      # Page metadata is built on the server, which reaches the API directly.
+      API_INTERNAL_URL: http://api:3002
+      # Public address, for absolute share-image and canonical URLs.
+      SITE_URL: https://${STORE_DOMAIN}
     networks:
       - ecomcod-network
 

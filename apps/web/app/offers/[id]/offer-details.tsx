@@ -13,7 +13,7 @@ import type {
 import { OfferCountdown } from '../../../components/offers/offer-countdown';
 import { useStore, type AppliedOfferItem } from '../../../context/store-context';
 import { catalogApi } from '../../../lib/api';
-import { formatPrice, getPrimaryImageUrl, resolveMediaUrl } from '../../../lib/catalog';
+import { formatPrice, getPrimaryImageUrl, offerProductIds, resolveMediaUrl } from '../../../lib/catalog';
 import {
   VARIANT_LABEL_KEYS,
   buildVariantGroups,
@@ -171,7 +171,7 @@ function OfferPieceCard({
       <div className="flex items-center gap-3">
         <div className="w-12 h-12 rounded bg-surface-container-low overflow-hidden border border-outline-variant/20 flex-shrink-0">
           {image ? (
-            <img src={image} alt={t('imageAlt', { name: piece.product.name })} className="w-full h-full object-contain" />
+            <img loading="lazy" decoding="async" src={image} alt={t('imageAlt', { name: piece.product.name })} className="w-full h-full object-contain" />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
               <span className="material-symbols-outlined text-outline text-[18px]">image</span>
@@ -236,7 +236,7 @@ function OfferProductCard({
     <article className="rounded-xl bg-surface-container-lowest subtle-hairline p-4 flex flex-col sm:flex-row gap-4">
       <div className="w-full sm:w-32 h-32 rounded-lg bg-surface-container-low overflow-hidden border border-outline-variant/20 flex-shrink-0">
         {image ? (
-          <img src={image} alt={t('imageAlt', { name: row.product.name })} className="w-full h-full object-contain" />
+          <img loading="lazy" decoding="async" src={image} alt={t('imageAlt', { name: row.product.name })} className="w-full h-full object-contain" />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
             <span className="material-symbols-outlined text-outline text-[32px]">image</span>
@@ -321,14 +321,16 @@ export default function OfferDetails() {
       return;
     }
     setLoading(true);
-    void Promise.allSettled([catalogApi.getOffer(id), catalogApi.listAllProducts()]).then(
-      ([offerResult, productsResult]) => {
-        if (cancelled) return;
-        setOffer(offerResult.status === 'fulfilled' ? offerResult.value : null);
-        setProducts(productsResult.status === 'fulfilled' ? productsResult.value : []);
-        setLoading(false);
-      }
-    );
+    void (async () => {
+      const found = await catalogApi.getOffer(id).catch(() => null);
+      const offerProducts = found
+        ? await catalogApi.getProductsByIds(offerProductIds([found])).catch(() => [] as PublicProduct[])
+        : [];
+      if (cancelled) return;
+      setOffer(found);
+      setProducts(offerProducts);
+      setLoading(false);
+    })();
     return () => {
       cancelled = true;
     };

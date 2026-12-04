@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsInt,
   IsOptional,
   IsString,
@@ -8,7 +9,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import type { ProductListQuery } from '@repo/types';
+import { MAX_PRODUCT_PAGE_SIZE, type ProductListQuery } from '@repo/types';
 
 /** URL query parameters arrive as strings; empty strings mean "not provided". */
 const optionalNumber = ({ value }: { value: unknown }): unknown => {
@@ -34,7 +35,7 @@ export class FindProductsDto implements ProductListQuery {
     @IsOptional()
     @IsInt()
     @Min(1)
-    @Max(1000)
+    @Max(MAX_PRODUCT_PAGE_SIZE)
     limit = 9;
 
     @Transform(optionalTrimmedString)
@@ -52,4 +53,15 @@ export class FindProductsDto implements ProductListQuery {
     @IsOptional()
     @IsUUID('4')
     familyId?: string;
+
+    /** `ids=a,b,c`: only these products, sorted by id for a stable cache key. */
+    @Transform(({ value }: { value: unknown }) => {
+      const raw = Array.isArray(value) ? value.join(',') : value;
+      if (typeof raw !== 'string' || !raw.trim()) return undefined;
+      return [...new Set(raw.split(',').map((id) => id.trim()).filter(Boolean))].sort();
+    })
+    @IsOptional()
+    @ArrayMaxSize(MAX_PRODUCT_PAGE_SIZE)
+    @IsUUID('4', { each: true })
+    ids?: string[];
 }

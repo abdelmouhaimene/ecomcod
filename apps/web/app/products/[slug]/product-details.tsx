@@ -19,7 +19,7 @@ import {
   getRating,
   getSalesCount,
   resolveMediaUrl,
-  slugify,
+  findProduct,
 } from '../../../lib/catalog';
 import {
   VARIANT_LABEL_KEYS,
@@ -34,45 +34,6 @@ import {
 interface GalleryImage {
   id: string;
   url: string;
-}
-
-async function findProduct(slug: string): Promise<PublicProduct | null> {
-  let decodedSlug = slug;
-  try {
-    decodedSlug = decodeURIComponent(slug);
-  } catch {
-    // Keep the raw slug if it is not valid percent-encoding.
-  }
-
-  try {
-    return await catalogApi.getProduct(decodedSlug);
-  } catch {
-    // Legacy links use names (e.g. `aura-pro-studio`) instead of database ids.
-  }
-
-  try {
-    const products = await catalogApi.listAllProducts();
-    const candidates = [decodedSlug, slug, slugify(decodedSlug)];
-    return (
-      products.find((product) => {
-        const identifiers = [
-          product.id,
-          product.ref,
-          slugify(product.name),
-        ].filter((value) => value.length > 0);
-        return identifiers.some((identifier) =>
-          candidates.some(
-            (candidate) =>
-              candidate.length > 0 &&
-              (identifier.toLowerCase() === candidate.toLowerCase() ||
-                slugify(identifier).toLowerCase() === slugify(candidate).toLowerCase())
-          )
-        );
-      }) ?? null
-    );
-  } catch {
-    return null;
-  }
 }
 
 export function ProductDetailsSkeleton() {
@@ -132,17 +93,28 @@ export default function ProductDetails() {
     setLoading(true);
 
     void (async () => {
-      const [productResult, offersResult, productsResult] = await Promise.allSettled([
+      const [productResult, offersResult] = await Promise.allSettled([
         findProduct(slug),
         catalogApi.listActiveOffers(),
-        catalogApi.listAllProducts(),
       ]);
       if (cancelled) return;
 
-      setProduct(productResult.status === 'fulfilled' ? productResult.value : null);
+      const found = productResult.status === 'fulfilled' ? productResult.value : null;
+      setProduct(found);
       setOffers(offersResult.status === 'fulfilled' ? offersResult.value : []);
-      setProducts(productsResult.status === 'fulfilled' ? productsResult.value : []);
       setLoading(false);
+
+      // Related products: a page per family, not the whole catalog.
+      const families = found?.families.slice(0, 3) ?? [];
+      const pages = await Promise.allSettled(
+        families.map((family) => catalogApi.listProducts({ familyId: family.id, limit: 12 })),
+      );
+      if (cancelled) return;
+      const related = new Map<string, PublicProduct>();
+      for (const page of pages) {
+        if (page.status === 'fulfilled') for (const item of page.value.items) related.set(item.id, item);
+      }
+      setProducts([...related.values()]);
     })();
 
     return () => {
@@ -407,7 +379,7 @@ export default function ProductDetails() {
                   type="button"
                   aria-label={t('imageAlt', { name: product.name })}
                 >
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={resolveMediaUrl(image.url)}
                     alt={t('imageAlt', { name: product.name })}
                     className="w-full h-full object-contain"
@@ -708,7 +680,7 @@ export default function ProductDetails() {
                         className="w-full h-32 sm:h-40 rounded-lg bg-surface-container-low overflow-hidden relative flex items-center justify-center border border-outline-variant/20 mb-2.5 block"
                       >
                         {image ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={image}
                             alt={t('imageAlt', { name: related.name })}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

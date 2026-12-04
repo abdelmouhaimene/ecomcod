@@ -30,7 +30,8 @@ export const catalogListKey = (query: ProductListQuery): string => {
     const q = query.q ?? '';
     const categoryId = query.categoryId ?? '';
     const familyId = query.familyId ?? '';
-    return `${CACHE_PREFIXES.catalog}:page=${page}|limit=${limit}|q=${encodeURIComponent(q)}|category=${categoryId}|family=${familyId}`;
+    const ids = query.ids?.length ? `|ids=${query.ids.join(',')}` : '';
+    return `${CACHE_PREFIXES.catalog}:page=${page}|limit=${limit}|q=${encodeURIComponent(q)}|category=${categoryId}|family=${familyId}${ids}`;
 };
 
 export const productKey = (id: string): string => `${CACHE_PREFIXES.product}${id}`;

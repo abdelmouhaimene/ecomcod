@@ -63,7 +63,7 @@ export function ProductCard({ product }: { product: PublicProduct }) {
           className="w-full h-32 sm:h-40 rounded-lg bg-surface-container-low overflow-hidden relative flex items-center justify-center border border-outline-variant/20 mb-2.5 block"
         >
           {image ? (
-            <img
+            <img loading="lazy" decoding="async"
               src={image}
               alt={t('imageAlt', { name: product.name })}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

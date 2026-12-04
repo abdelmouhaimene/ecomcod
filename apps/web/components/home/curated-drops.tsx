@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { PublicOffer, PublicProduct } from '@repo/types';
 import { OfferCountdown } from '../offers/offer-countdown';
 import { catalogApi } from '../../lib/api';
-import { formatPrice, getPrimaryImageUrl, getPrimarySku } from '../../lib/catalog';
+import { formatPrice, getPrimaryImageUrl, getPrimarySku, offerProductIds } from '../../lib/catalog';
 
 interface OfferItem {
   id: string;
@@ -93,7 +93,7 @@ function OfferImages({
   }
 
   const image = (src: string | undefined, index: number, className = 'w-full h-full object-cover') => (
-    <img
+    <img loading="lazy" decoding="async"
       key={index}
       src={src ?? ''}
       alt={t('imageAlt', { name })}
@@ -255,7 +255,7 @@ function OfferCard({
             {card.items.map((item) => (
               <div key={`${item.id}-${item.isFree ? 'free' : 'paid'}`} className="flex items-center gap-2">
                 {item.image ? (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={item.image}
                     alt=""
                     className="w-8 h-8 rounded object-cover border border-outline-variant/30 flex-shrink-0"
@@ -352,14 +352,17 @@ export function CuratedDrops() {
 
   React.useEffect(() => {
     let cancelled = false;
-    void Promise.allSettled([catalogApi.listActiveOffers(), catalogApi.listAllProducts()]).then(
-      ([offersResult, productsResult]) => {
-        if (cancelled) return;
-        setOffers(offersResult.status === 'fulfilled' ? offersResult.value : []);
-        setProducts(productsResult.status === 'fulfilled' ? productsResult.value : []);
-        setLoading(false);
-      }
-    );
+    void (async () => {
+      // Only the products the active offers use, never the whole catalog.
+      const activeOffers = await catalogApi.listActiveOffers().catch(() => [] as PublicOffer[]);
+      const offerProducts = await catalogApi
+        .getProductsByIds(offerProductIds(activeOffers))
+        .catch(() => [] as PublicProduct[]);
+      if (cancelled) return;
+      setOffers(activeOffers);
+      setProducts(offerProducts);
+      setLoading(false);
+    })();
 
     return () => {
       cancelled = true;

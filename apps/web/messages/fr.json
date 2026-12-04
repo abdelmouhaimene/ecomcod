@@ -141,7 +141,8 @@
       "imageAlt": "{name} à {location}"
     },
     "video": {
-      "embedTitle": "Vidéo présentée par la boutique"
+      "embedTitle": "Vidéo présentée par la boutique",
+      "play": "Lire la vidéo"
     },
     "footer": {
       "about": "Matériel de précision architecturale et accessoires physiques conçus pour les environnements de calcul les plus exigeants.",

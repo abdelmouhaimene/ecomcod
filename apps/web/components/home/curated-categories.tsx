@@ -90,7 +90,7 @@ export function CuratedCategories({
                     }`}
                   >
                     {iconUrl ? (
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={iconUrl}
                         alt=""
                         className="w-full h-full rounded-full object-contain"

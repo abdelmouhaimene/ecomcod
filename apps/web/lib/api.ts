@@ -1,3 +1,4 @@
+import { MAX_PRODUCT_PAGE_SIZE } from '@repo/types';
 import type {
   ApiErrorResponse,
   CreateCommentPayload,
@@ -23,6 +24,16 @@ import type {
  * why every request goes through this helper instead of a bare `fetch`.
  */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3002').replace(
+  /\/+$/,
+  ''
+);
+
+/**
+ * Server-side calls (metadata, structured data) cannot use a relative URL:
+ * in production the browser reaches the API on the same origin, while the
+ * server reaches it on the internal network (`API_INTERNAL_URL`).
+ */
+const SERVER_API_URL = (process.env.API_INTERNAL_URL || API_URL || 'http://localhost:3002').replace(
   /\/+$/,
   ''
 );
@@ -63,9 +74,13 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
 
   // Network failures reject with a TypeError, which callers treat as "API down".
-  const response = await fetch(`${API_URL}${path}`, {
+  const onServer = typeof window === 'undefined';
+  const response = await fetch(`${onServer ? SERVER_API_URL : API_URL}${path}`, {
     credentials: 'include',
-    cache: 'no-store',
+    // Server (page metadata, structured data): public data reused for a
+    // minute. Browser: the API's Cache-Control decides; only public catalog
+    // answers carry one, everything personal is revalidated every time.
+    ...(onServer && !init.cache && !init.next ? { next: { revalidate: 60 } } : {}),
     ...init,
     headers: requestHeaders,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -93,6 +108,7 @@ function productQuery(query: ProductListQuery = {}): string {
   if (query.q) params.set('q', query.q);
   if (query.categoryId) params.set('categoryId', query.categoryId);
   if (query.familyId) params.set('familyId', query.familyId);
+  if (query.ids?.length) params.set('ids', query.ids.join(','));
   const serialized = params.toString();
   return serialized ? `?${serialized}` : '';
 }
@@ -101,16 +117,17 @@ function productQuery(query: ProductListQuery = {}): string {
 export const catalogApi = {
   listProducts: (query: ProductListQuery = {}) =>
     apiFetch<PaginatedProducts>(`/v1/products${productQuery(query)}`),
-  /** For internal consumers that need the whole catalog, not a visible page. */
-  listAllProducts: async (): Promise<PublicProduct[]> => {
-    const first = await catalogApi.listProducts({ page: 1, limit: 1000 });
-    if (first.totalPages <= 1) return first.items;
-    const remaining = await Promise.all(
-      Array.from({ length: first.totalPages - 1 }, (_, index) =>
-        catalogApi.listProducts({ page: index + 2, limit: 1000 }),
-      ),
+  /** Only the given products (offers, bag...), never the whole catalog. */
+  getProductsByIds: async (ids: readonly string[]): Promise<PublicProduct[]> => {
+    const unique = [...new Set(ids)].filter(Boolean);
+    const chunks: string[][] = [];
+    for (let start = 0; start < unique.length; start += MAX_PRODUCT_PAGE_SIZE) {
+      chunks.push(unique.slice(start, start + MAX_PRODUCT_PAGE_SIZE));
+    }
+    const pages = await Promise.all(
+      chunks.map((chunk) => catalogApi.listProducts({ ids: chunk, limit: chunk.length })),
     );
-    return [...first.items, ...remaining.flatMap((page) => page.items)];
+    return pages.flatMap((page) => page.items);
   },
   listCategories: () => apiFetch<PublicCategory[]>('/v1/categories'),
   getProduct: (id: string) =>
