@@ -107,6 +107,16 @@ function PhoneHistory({ order, t }: { order: AdminOrder; t: Translate }): React.
     );
 }
 
+/** Waiting orders whose stock ran out, or is wanted by other waiting orders. */
+function StockWarning({ order, t }: { order: AdminOrder; t: Translate }): React.JSX.Element | null {
+    if (!order.stockWarning) return null;
+    return (
+        <span className={order.stockWarning === 'SHORT' ? 'order-sub danger' : 'order-sub'}>
+            {t(order.stockWarning === 'SHORT' ? 'ordStockShort' : 'ordStockShared')}
+        </span>
+    );
+}
+
 function StatusBadge({ status, t }: { status: OrderStatus; t: Translate }): React.JSX.Element {
     return <span className={`badge order-status ${STATUS_TONE[status]}`}>{t(STATUS_KEYS[status])}</span>;
 }
@@ -358,6 +368,7 @@ export function OrderManager(): React.JSX.Element {
                                         <td className="table-price text-right">{formatMoney(order.total, locale)}</td>
                                         <td>
                                             <StatusBadge status={order.status} t={t} />
+                                            <StockWarning order={order} t={t} />
                                             {order.status === 'POSTPONED' && order.postponedUntil ? (
                                                 <span className="order-sub">{formatDate(order.postponedUntil, locale)}</span>
                                             ) : order.callAttempts > 0 && ORDER_PENDING_STATUSES.includes(order.status) ? (
@@ -508,6 +519,7 @@ function OrderDetail({ orderId, onClose, onChanged }: OrderDetailProps): React.J
                     <h3 className="section-title">{order.orderNumber}</h3>
                     <div className="ship-badges">
                         <StatusBadge status={order.status} t={t} />
+                        <StockWarning order={order} t={t} />
                         {isWeb ? (
                             <span className={`badge order-status ${order.paymentStatus === 'UNPAID' ? 'muted' : 'success'}`}>
                                 {t(PAYMENT_KEYS[order.paymentStatus])}
