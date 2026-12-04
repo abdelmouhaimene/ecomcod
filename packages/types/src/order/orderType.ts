@@ -194,6 +194,15 @@ export interface OrderPhoneHistory {
     cancelled: number;
 }
 
+/**
+ * Stock check for an order still waiting for its confirmation call (stock
+ * only leaves on confirmation, so it is not reserved before):
+ * - SHORT: current stock no longer covers this order;
+ * - SHARED: it covers this order, but not every waiting order wanting the
+ *   same items, so confirming others first may leave this one short.
+ */
+export type OrderStockWarning = 'SHORT' | 'SHARED';
+
 /** What the dashboard sees: the customer view plus internal follow-up data. */
 export interface AdminOrder<TDate = string> extends PublicOrder<TDate> {
     userId: string | null;
@@ -212,6 +221,8 @@ export interface AdminOrder<TDate = string> extends PublicOrder<TDate> {
     stockState: 'NONE' | 'DEDUCTED' | 'RESTORED';
     /** Other orders with this phone; null without a phone. */
     phoneHistory: OrderPhoneHistory | null;
+    /** Waiting orders only; null when stock is fine or already taken. */
+    stockWarning: OrderStockWarning | null;
     /** Filled on the detail endpoint only. */
     events?: OrderEventSummary<TDate>[];
 }

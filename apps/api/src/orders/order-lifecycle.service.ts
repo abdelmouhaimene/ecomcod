@@ -9,6 +9,7 @@ import {
     type CreateShipmentPayload,
     type OrderPaymentStatus,
     type OrderPhoneHistory,
+    type OrderStockWarning,
     type OrderStatus,
     type PublicShipment,
     type ShipmentPaymentStatus,
@@ -141,9 +142,11 @@ export class OrderLifecycleService {
             : [];
         const byId = new Map(rows.map((order) => [order.id, order]));
         const ordered = ids.map((id) => byId.get(id)).filter((order): order is Order => !!order);
-        const histories = await this.phoneHistories(ordered);
+        const [histories, warnings] = await Promise.all([this.phoneHistories(ordered), this.stockWarnings(ordered)]);
         return {
-            items: ordered.map((order) => toAdminOrder(order, undefined, histories.get(order.id) ?? null)),
+            items: ordered.map((order) =>
+                toAdminOrder(order, undefined, histories.get(order.id) ?? null, warnings.get(order.id) ?? null),
+            ),
             total,
             page,
             limit,
@@ -154,8 +157,66 @@ export class OrderLifecycleService {
     async detail(id: string): Promise<AdminOrder<Date>> {
         const order = await this.orders.findOne({ where: { id }, relations: { items: true } });
         if (!order) throw new NotFoundException('Order not found');
-        const [events, histories] = await Promise.all([this.history.list(id), this.phoneHistories([order])]);
-        return toAdminOrder(order, events, histories.get(order.id) ?? null);
+        const [events, histories, warnings] = await Promise.all([
+            this.history.list(id),
+            this.phoneHistories([order]),
+            this.stockWarnings([order]),
+        ]);
+        return toAdminOrder(order, events, histories.get(order.id) ?? null, warnings.get(order.id) ?? null);
+    }
+
+    /**
+     * Stock is only taken when an order is confirmed, so a waiting order can
+     * become impossible to ship. Compares each waiting order with the
+     * current stock, and with what all waiting orders want together.
+     */
+    private async stockWarnings(orders: Order[]): Promise<Map<string, OrderStockWarning>> {
+        const result = new Map<string, OrderStockWarning>();
+        const waiting = orders.filter(
+            (order) => order.source === 'WEB' && ORDER_PENDING_STATUSES.includes(order.status) && order.stockState === 'NONE',
+        );
+        const skuIds = [...new Set(waiting.flatMap((order) => (order.items ?? []).map((item) => item.skuId)))];
+        if (skuIds.length === 0) return result;
+
+        const [stockRows, demandRows] = await Promise.all([
+            this.dataSource
+                .createQueryBuilder()
+                .select('sku.id', 'id')
+                .addSelect('sku."stockQuantity"', 'stock')
+                .from('product_skus', 'sku')
+                .where('sku.id IN (:...skuIds)', { skuIds })
+                .getRawMany<{ id: string; stock: number | string }>(),
+            this.dataSource
+                .createQueryBuilder()
+                .select('item."skuId"', 'id')
+                .addSelect('SUM(item.quantity)', 'demand')
+                .from('order_items', 'item')
+                .innerJoin('orders', 'o', 'o.id = item."orderId"')
+                .where('item."skuId" IN (:...skuIds)', { skuIds })
+                .andWhere("o.source = 'WEB'")
+                .andWhere('o.status IN (:...pending)', { pending: [...ORDER_PENDING_STATUSES] })
+                .andWhere(`o."stockState" = 'NONE'`)
+                .groupBy('item."skuId"')
+                .getRawMany<{ id: string; demand: number | string }>(),
+        ]);
+        const stock = new Map(stockRows.map((row) => [row.id, Number(row.stock)]));
+        const demand = new Map(demandRows.map((row) => [row.id, Number(row.demand)]));
+
+        for (const order of waiting) {
+            const needed = new Map<string, number>();
+            for (const item of order.items ?? []) needed.set(item.skuId, (needed.get(item.skuId) ?? 0) + item.quantity);
+            let warning: OrderStockWarning | null = null;
+            for (const [skuId, quantity] of needed) {
+                const available = stock.get(skuId) ?? 0;
+                if (available < quantity) {
+                    warning = 'SHORT';
+                    break;
+                }
+                if (available < (demand.get(skuId) ?? quantity)) warning = 'SHARED';
+            }
+            if (warning) result.set(order.id, warning);
+        }
+        return result;
     }
 
     /**

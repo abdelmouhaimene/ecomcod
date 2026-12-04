@@ -1,4 +1,4 @@
-import type { AdminOrder, OrderEventSummary, OrderPhoneHistory, PublicOrder } from '@repo/types';
+import type { AdminOrder, OrderEventSummary, OrderPhoneHistory, OrderStockWarning, PublicOrder } from '@repo/types';
 import type { OrderEvent } from './entities/order-event.entity.js';
 import type { Order } from './entities/order.entity.js';
 
@@ -89,6 +89,7 @@ export function toAdminOrder(
     order: Order,
     events?: OrderEvent[],
     phoneHistory: OrderPhoneHistory | null = null,
+    stockWarning: OrderStockWarning | null = null,
 ): AdminOrder<Date> {
     return {
         ...toPublicOrder(order),
@@ -103,6 +104,7 @@ export function toAdminOrder(
         cancelReason: order.cancelReason ?? null,
         stockState: order.stockState ?? 'NONE',
         phoneHistory,
+        stockWarning,
         ...(events ? { events: events.map(toOrderEventSummary) } : {}),
     };
 }
