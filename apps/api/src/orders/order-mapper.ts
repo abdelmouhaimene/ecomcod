@@ -1,4 +1,4 @@
-import type { AdminOrder, OrderEventSummary, PublicOrder } from '@repo/types';
+import type { AdminOrder, OrderEventSummary, OrderPhoneHistory, PublicOrder } from '@repo/types';
 import type { OrderEvent } from './entities/order-event.entity.js';
 import type { Order } from './entities/order.entity.js';
 
@@ -85,7 +85,11 @@ export function toOrderEventSummary(event: OrderEvent): OrderEventSummary<Date> 
 }
 
 /** Dashboard view: everything an agent needs to follow the order. */
-export function toAdminOrder(order: Order, events?: OrderEvent[]): AdminOrder<Date> {
+export function toAdminOrder(
+    order: Order,
+    events?: OrderEvent[],
+    phoneHistory: OrderPhoneHistory | null = null,
+): AdminOrder<Date> {
     return {
         ...toPublicOrder(order),
         userId: order.userId ?? null,
@@ -98,6 +102,7 @@ export function toAdminOrder(order: Order, events?: OrderEvent[]): AdminOrder<Da
         postponedUntil: order.postponedUntil ?? null,
         cancelReason: order.cancelReason ?? null,
         stockState: order.stockState ?? 'NONE',
+        phoneHistory,
         ...(events ? { events: events.map(toOrderEventSummary) } : {}),
     };
 }

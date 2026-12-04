@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+    ArrayMaxSize,
     ArrayNotEmpty,
     IsArray,
     IsEmail,
@@ -8,6 +9,7 @@ import {
     IsNotEmpty,
     IsNumber,
     Matches,
+    Max,
     IsOptional,
     IsString,
     IsUUID,
@@ -22,6 +24,11 @@ import type { OrderPayload, OrderShippingPayload } from '@repo/types';
 
 const trimString = ({ value }: { value: unknown }): unknown =>
     typeof value === 'string' ? value.trim() : value;
+
+// Upper bounds keep a single request from creating an absurd order.
+const MAX_UNITS_PER_LINE = 100;
+const MAX_OFFER_TIMES = 20;
+const MAX_LINES = 50;
 
 /** Local, `+213` and `00213` Algerian mobile numbers are accepted. */
 const ALGERIAN_PHONE_PATTERN = /^(?:0[567]\d{8}|\+213[567]\d{8}|00213[567]\d{8})$/;
@@ -68,6 +75,7 @@ export class OrderItemDto {
     @Type(() => Number)
     @IsInt()
     @Min(1)
+    @Max(MAX_UNITS_PER_LINE)
     quantity: number;
 }
 
@@ -83,6 +91,7 @@ export class AppliedOfferSelectionDto {
     @Type(() => Number)
     @IsInt()
     @Min(1)
+    @Max(MAX_UNITS_PER_LINE)
     quantity?: number;
 }
 
@@ -93,11 +102,13 @@ export class AppliedOfferDto {
     @Type(() => Number)
     @IsInt()
     @Min(1)
+    @Max(MAX_OFFER_TIMES)
     times: number;
 
     /** One choice per unit; several entries for one product are allowed. */
     @IsArray()
     @ArrayNotEmpty()
+    @ArrayMaxSize(MAX_LINES)
     @ValidateNested({ each: true })
     @Type(() => AppliedOfferSelectionDto)
     selections: AppliedOfferSelectionDto[];
@@ -126,6 +137,7 @@ export class OrderDto implements OrderPayload {
     source: OrderPayload['source'];
 
     @IsArray()
+    @ArrayMaxSize(MAX_LINES)
     @ValidateNested({ each: true })
     @Type(() => OrderItemDto)
     items: OrderItemDto[];
@@ -133,6 +145,7 @@ export class OrderDto implements OrderPayload {
     // An empty list means "no offers" (the storefront sends [] for a plain bag).
     @IsOptional()
     @IsArray()
+    @ArrayMaxSize(MAX_LINES)
     @uniqueOffers()
     @ValidateNested({ each: true })
     @Type(() => AppliedOfferDto)
@@ -199,6 +212,7 @@ export class OrderDto implements OrderPayload {
     @Transform(trimString)
     @IsOptional()
     @IsString()
+    @MaxLength(1000)
     notes?: string | null;
 
     @IsOptional()

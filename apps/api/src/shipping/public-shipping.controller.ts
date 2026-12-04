@@ -4,6 +4,7 @@ import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsUUID, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { ParcelService } from './parcel.service.js';
 import { ShippingQuotesService } from './shipping-quotes.service.js';
+import { RateLimit } from '../common/rate-limit.js';
 
 class BagItemDto {
     @IsUUID()
@@ -45,6 +46,7 @@ export class PublicShippingController {
     ) { }
 
     @Post('quotes')
+    @RateLimit({ limit: 60, windowS: 60 })
     @HttpCode(200)
     async quote(@Body() dto: CheckoutQuoteDto): Promise<ShippingQuoteResponse> {
         const parcel = dto.items?.length ? await this.parcels.forSkus(dto.items) : undefined;

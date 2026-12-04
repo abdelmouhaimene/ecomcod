@@ -28,6 +28,7 @@ import { SessionGuard, type RequestWithUser } from '../shared/session.guard.js';
 import { CurrentUser } from '../shared/current-user.decorator.js';
 import { UsersService } from '../../users/users.service.js';
 import type { User } from '../../users/entities/user.entity.js';
+import { RateLimit } from '../../common/rate-limit.js';
 
 @Controller({ path: 'auth', version: '1' })
 export class EmailAuthController {
@@ -46,6 +47,7 @@ export class EmailAuthController {
    * the verification code is confirmed. No account exists yet.
    */
   @Post('signup')
+  @RateLimit({ limit: 5, windowS: 600 }, { limit: 3, windowS: 3600, by: 'email' })
   @HttpCode(HttpStatus.OK)
   signup(@Body() signUpDto: SignUpDto) {
     return this.authService.signup(signUpDto);
@@ -53,6 +55,7 @@ export class EmailAuthController {
 
   /** Confirms the code, creates the account in Postgres and signs the user in. */
   @Post('verify-email')
+  @RateLimit({ limit: 10, windowS: 600 })
   @HttpCode(HttpStatus.OK)
   async verifyEmail(
     @Body() verifyEmailDto: VerifyEmailDto,
@@ -64,6 +67,7 @@ export class EmailAuthController {
   }
 
   @Post('login')
+  @RateLimit({ limit: 10, windowS: 60 }, { limit: 10, windowS: 900, by: 'email' })
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() dto: LoginDto,
@@ -75,6 +79,7 @@ export class EmailAuthController {
   }
 
   @Post('forgot-password')
+  @RateLimit({ limit: 5, windowS: 600 }, { limit: 3, windowS: 3600, by: 'email' })
   @HttpCode(HttpStatus.OK)
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
@@ -82,6 +87,7 @@ export class EmailAuthController {
 
   /** Verifies the reset code, stores the new password and signs the user in. */
   @Post('reset-password')
+  @RateLimit({ limit: 10, windowS: 600 })
   @HttpCode(HttpStatus.OK)
   async resetPassword(
     @Body() dto: ResetPasswordDto,
@@ -109,6 +115,7 @@ export class EmailAuthController {
   }
 
   @Post('change-password')
+  @RateLimit({ limit: 10, windowS: 600 })
   @HttpCode(HttpStatus.OK)
   @UseGuards(SessionGuard)
   async changePassword(

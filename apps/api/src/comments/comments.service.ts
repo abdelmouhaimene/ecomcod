@@ -23,14 +23,32 @@ export class CommentsService {
             content: comment.content,
             rating: comment.rating,
             source: comment.source,
+            approved: comment.approved,
             createdAt: comment.createdAt,
             updatedAt: comment.updatedAt,
         };
     }
 
-    async findAll(): Promise<PublicCommentWithDates[]> {
-        const comments = await this.repo.find({ order: { createdAt: 'DESC' } });
+    /** Storefront: approved reviews only. */
+    async findApproved(): Promise<PublicCommentWithDates[]> {
+        const comments = await this.repo.find({ where: { approved: true }, order: { createdAt: 'DESC' } });
         return comments.map((comment) => this.toPublic(comment));
+    }
+
+    /** Dashboard: everything, reviews waiting for approval first. */
+    async findAll(): Promise<PublicCommentWithDates[]> {
+        const comments = await this.repo.find({ order: { approved: 'ASC', createdAt: 'DESC' } });
+        return comments.map((comment) => this.toPublic(comment));
+    }
+
+    async approve(id: string): Promise<PublicCommentWithDates> {
+        const comment = await this.repo.findOneBy({ id });
+        if (!comment) throw new NotFoundException('Comment not found');
+        if (!comment.approved) {
+            comment.approved = true;
+            await this.repo.save(comment);
+        }
+        return this.toPublic(comment);
     }
 
     /** Only email-verified accounts may post; the name is a snapshot, not a relation. */
@@ -49,6 +67,8 @@ export class CommentsService {
             content: dto.content.trim(),
             rating: dto.rating,
             source: 'USER',
+            // Shown on the storefront only once the store approves it.
+            approved: false,
             userId: user.id,
         });
         await this.repo.save(comment);
@@ -62,6 +82,7 @@ export class CommentsService {
             content: dto.content.trim(),
             rating: dto.rating,
             source: 'ADMIN',
+            approved: true,
             userId: null,
         });
         await this.repo.save(comment);

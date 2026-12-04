@@ -169,7 +169,10 @@ export class OrdersService {
      * Web orders must choose a carrier among the checkout quotes, for their
      * commune; the price comes from the carrier, never from the client.
      */
-    private async priceShipping(dto: OrderDto, plan: CheckoutPlan): Promise<PricedShipping | null> {
+    private async priceShipping(
+        dto: OrderDto,
+        plan: CheckoutPlan,
+    ): Promise<(PricedShipping & { wilayaName: string; communeName: string }) | null> {
         if (!dto.shipping) {
             if (dto.source === 'WEB') throw new BadRequestException('Choose a delivery option.');
             return null;
@@ -179,11 +182,15 @@ export class OrdersService {
         }
         // Every shipped unit counts, free and pack units included.
         const parcel = await this.parcels.forProducts(plan.lines);
-        return this.shippingQuotes.price(
-            { wilayaCode: dto.wilayaCode, communeCode: dto.communeCode },
-            dto.shipping,
-            parcel,
-        );
+        const [names, priced] = await Promise.all([
+            this.shippingQuotes.placeNames(dto.wilayaCode, dto.communeCode),
+            this.shippingQuotes.price(
+                { wilayaCode: dto.wilayaCode, communeCode: dto.communeCode },
+                dto.shipping,
+                parcel,
+            ),
+        ]);
+        return { ...priced, ...names };
     }
 
     /**
@@ -192,8 +199,10 @@ export class OrdersService {
      * - POS: a completed, paid sale; stock leaves immediately.
      */
     async create(dto: OrderDto, actor: OrderActor = SYSTEM_ACTOR, userId: string | null = null): Promise<PublicOrderWithDates> {
-        const plan = await this.buildPlan(dto);
         const isPos = dto.source === 'POS';
+        // The carrier needs a number to call; COD orders are confirmed by phone.
+        if (!isPos && !dto.customerPhone) throw new BadRequestException('A phone number is required.');
+        const plan = await this.buildPlan(dto);
         const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 6).toUpperCase()}`;
 
         const shipping = await this.priceShipping(dto, plan);
@@ -205,7 +214,8 @@ export class OrdersService {
               ? roundMoney(dto.baseShippingCost ?? 0)
               : 0;
         const shippingCost = plan.freeShipping ? 0 : baseShippingCost;
-        const taxAmount = roundMoney(dto.taxAmount ?? 0);
+        // Only the point of sale may add tax; the storefront never sends one.
+        const taxAmount = isPos ? roundMoney(dto.taxAmount ?? 0) : 0;
         const baseGoods = roundMoney(
             plan.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0),
         );
@@ -233,9 +243,9 @@ export class OrdersService {
                         customerEmail: dto.customerEmail ?? null,
                         customerPhone: dto.customerPhone ?? null,
                         wilayaCode: dto.wilayaCode ?? null,
-                        wilayaName: dto.wilayaName ?? null,
+                        wilayaName: shipping?.wilayaName ?? dto.wilayaName ?? null,
                         communeCode: dto.communeCode ?? null,
-                        communeName: dto.communeName ?? null,
+                        communeName: shipping?.communeName ?? dto.communeName ?? null,
                         notes: dto.notes ?? null,
                         subtotal: baseGoods,
                         discount,

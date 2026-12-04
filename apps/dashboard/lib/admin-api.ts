@@ -344,6 +344,8 @@ export const adminApi = {
   listComments: () => adminFetch<PublicComment[]>('/v1/admin/comments'),
   createComment: (payload: CreateAdminCommentPayload) =>
     adminFetch<PublicComment>('/v1/admin/comments', { method: 'POST', body: payload }),
+  approveComment: (id: string) =>
+    adminFetch<PublicComment>(`/v1/admin/comments/${id}/approve`, { method: 'POST' }),
   removeComment: (id: string) =>
     adminFetch<void>(`/v1/admin/comments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 

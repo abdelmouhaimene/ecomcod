@@ -8,6 +8,7 @@ import {
     type AdminOrderList,
     type CreateShipmentPayload,
     type OrderPaymentStatus,
+    type OrderPhoneHistory,
     type OrderStatus,
     type PublicShipment,
     type ShipmentPaymentStatus,
@@ -139,8 +140,10 @@ export class OrderLifecycleService {
             ? await this.orders.find({ where: { id: In(ids) }, relations: { items: true } })
             : [];
         const byId = new Map(rows.map((order) => [order.id, order]));
+        const ordered = ids.map((id) => byId.get(id)).filter((order): order is Order => !!order);
+        const histories = await this.phoneHistories(ordered);
         return {
-            items: ids.map((id) => byId.get(id)).filter((order): order is Order => !!order).map((order) => toAdminOrder(order)),
+            items: ordered.map((order) => toAdminOrder(order, undefined, histories.get(order.id) ?? null)),
             total,
             page,
             limit,
@@ -151,7 +154,63 @@ export class OrderLifecycleService {
     async detail(id: string): Promise<AdminOrder<Date>> {
         const order = await this.orders.findOne({ where: { id }, relations: { items: true } });
         if (!order) throw new NotFoundException('Order not found');
-        return toAdminOrder(order, await this.history.list(id));
+        const [events, histories] = await Promise.all([this.history.list(id), this.phoneHistories([order])]);
+        return toAdminOrder(order, events, histories.get(order.id) ?? null);
+    }
+
+    /**
+     * For each order, the other web orders sharing its phone number. Numbers
+     * are compared on their last 9 digits so 0555..., +213555... and spaces
+     * all match. One query for the whole page.
+     */
+    private async phoneHistories(orders: Order[]): Promise<Map<string, OrderPhoneHistory>> {
+        const result = new Map<string, OrderPhoneHistory>();
+        const keyOf = (phone: string | null | undefined) => {
+            const digits = (phone ?? '').replace(/\D/g, '');
+            return digits.length >= 9 ? digits.slice(-9) : null;
+        };
+        const keys = [...new Set(orders.map((order) => keyOf(order.customerPhone)).filter((key): key is string => !!key))];
+        if (keys.length === 0) return result;
+
+        const rows = await this.orders
+            .createQueryBuilder('o')
+            .select(`right(regexp_replace("o"."customerPhone", '[^0-9]', '', 'g'), 9)`, 'phone')
+            .addSelect('o.status', 'status')
+            .addSelect('COUNT(*)', 'count')
+            .where("o.source = 'WEB'")
+            .andWhere(`right(regexp_replace("o"."customerPhone", '[^0-9]', '', 'g'), 9) IN (:...keys)`, { keys })
+            .groupBy('phone')
+            .addGroupBy('o.status')
+            .getRawMany<{ phone: string; status: OrderStatus; count: string }>();
+
+        const bucket = (status: OrderStatus): keyof OrderPhoneHistory | null =>
+            status === 'DELIVERED'
+                ? 'delivered'
+                : status === 'RETURNED'
+                  ? 'returned'
+                  : status === 'CANCELLED'
+                    ? 'cancelled'
+                    : status === 'COMPLETED'
+                      ? null
+                      : 'open';
+        const totals = new Map<string, OrderPhoneHistory>();
+        for (const row of rows) {
+            const target = bucket(row.status);
+            if (!target) continue;
+            const entry = totals.get(row.phone) ?? { open: 0, delivered: 0, returned: 0, cancelled: 0 };
+            entry[target] += Number(row.count);
+            totals.set(row.phone, entry);
+        }
+        for (const order of orders) {
+            const key = keyOf(order.customerPhone);
+            if (!key) continue;
+            const entry = { ...(totals.get(key) ?? { open: 0, delivered: 0, returned: 0, cancelled: 0 }) };
+            // Leave the order itself out of its own history.
+            const own = order.source === 'WEB' ? bucket(order.status) : null;
+            if (own) entry[own] = Math.max(0, entry[own] - 1);
+            result.set(order.id, entry);
+        }
+        return result;
     }
 
     // ------------------------------------------------------ confirmation call

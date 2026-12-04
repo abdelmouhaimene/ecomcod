@@ -1,0 +1,70 @@
+# Reverse proxy in front of the whole stack (see docker-compose.yml).
+# Caddy gets and renews the HTTPS certificates of both domains by itself; the
+# DNS records of STORE_DOMAIN and ADMIN_DOMAIN must point to this server.
+
+(common) {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Uploaded file names are random and never reused: cache them for a year.
+	@uploads path /uploads/*
+	header @uploads Cache-Control "public, max-age=31536000, immutable"
+
+	# Request bodies above this are refused before reaching the apps.
+	request_body {
+		max_size 12MB
+	}
+}
+
+{$STORE_DOMAIN} {
+	import common
+	header X-Frame-Options "SAMEORIGIN"
+
+	# Carrier status webhooks go to the shipping service. Its other routes
+	# are internal and are never exposed.
+	handle /v1/webhooks/* {
+		reverse_proxy shipping:3003
+	}
+	handle /v1/internal/* {
+		respond 404
+	}
+	handle /v1/* {
+		reverse_proxy api:3002
+	}
+	handle /uploads/* {
+		reverse_proxy api:3002
+	}
+	# Google sign-in callback.
+	handle /api/auth/* {
+		reverse_proxy api:3002
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+{$ADMIN_DOMAIN} {
+	import common
+	# The dashboard is never shown inside another site (clickjacking).
+	header X-Frame-Options "DENY"
+	header Content-Security-Policy "frame-ancestors 'none'"
+
+	handle /v1/internal/* {
+		respond 404
+	}
+	handle /v1/* {
+		reverse_proxy api:3002
+	}
+	handle /uploads/* {
+		reverse_proxy api:3002
+	}
+	handle {
+		reverse_proxy dashboard:3001
+	}
+}

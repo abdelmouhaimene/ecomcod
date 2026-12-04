@@ -126,7 +126,7 @@
       "ratingStar": "Rate {count} stars",
       "submit": "Post comment",
       "submitting": "Posting…",
-      "success": "Thank you — your comment has been posted.",
+      "success": "Thank you! Your review will appear once the store has approved it.",
       "error": "Unable to post your comment. Please try again.",
       "verifiedOnly": "Sign in with a verified account to leave a comment.",
       "verifyEmail": "Verify your email address to leave a comment.",

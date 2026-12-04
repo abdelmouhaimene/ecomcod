@@ -7,6 +7,7 @@ import { SESSION_COOKIE, SessionService } from '../auth/shared/session.service.j
 import { OrderDto } from './dto/order.dto.js';
 import type { OrderActor } from './order-mapper.js';
 import { OrdersService } from './orders.service.js';
+import { normalizePhone, RateLimit } from '../common/rate-limit.js';
 
 /**
  * Storefront orders. Guests and signed-in customers can both order; a
@@ -26,7 +27,14 @@ export class OrdersController {
         return token ? this.sessions.getUserId(token) : null;
     }
 
+    // Stops fake cash-on-delivery order floods; a real customer rarely
+    // orders more than a few times a day.
     @Post()
+    @RateLimit(
+        { limit: 5, windowS: 600 },
+        { limit: 20, windowS: 86400 },
+        { limit: 5, windowS: 86400, by: 'customerPhone', normalize: normalizePhone },
+    )
     async create(@Body() dto: OrderDto, @Req() request: Request): Promise<PublicOrder<Date>> {
         const userId = await this.optionalUserId(request);
         const actor: OrderActor = { type: 'CUSTOMER', id: userId, name: null };
@@ -43,12 +51,14 @@ export class OrdersController {
     }
 
     @Get(':id')
+    @RateLimit({ limit: 30, windowS: 60 })
     async findOne(@Param('id', ParseUUIDPipe) id: string, @Req() request: Request): Promise<PublicOrder<Date>> {
         return this.orders.findForCustomer(id, await this.optionalUserId(request));
     }
 
     /** Customers can cancel their own order until it is confirmed. */
     @Post(':id/cancel')
+    @RateLimit({ limit: 10, windowS: 600 })
     @HttpCode(200)
     @UseGuards(SessionGuard)
     cancel(@Param('id', ParseUUIDPipe) id: string, @Req() request: RequestWithUser): Promise<PublicOrder<Date>> {

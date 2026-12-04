@@ -22,6 +22,7 @@ import { AdminGuard } from './guards/admin.guard.js';
 import { CurrentAdmin } from './decorators/current-admin.decorator.js';
 import { ADMIN_SESSION_COOKIE, SessionService } from '../auth/shared/session.service.js';
 import type { Admin } from './entities/admin.entity.js';
+import { RateLimit } from '../common/rate-limit.js';
 
 @Controller({ path: 'admin/auth', version: '1' })
 export class AdminAuthController {
@@ -31,6 +32,7 @@ export class AdminAuthController {
   ) { }
 
   @Post('login')
+  @RateLimit({ limit: 10, windowS: 60 }, { limit: 10, windowS: 900, by: 'username' })
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() dto: AdminLoginDto,
@@ -49,6 +51,7 @@ export class AdminAuthController {
   }
 
   @Post('change-password')
+  @RateLimit({ limit: 10, windowS: 600 })
   @HttpCode(HttpStatus.OK)
   @UseGuards(AdminGuard)
   async changePassword(

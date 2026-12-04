@@ -12,6 +12,7 @@ import type { Response } from 'express';
 import { GoogleOAuthService, type GoogleState } from './google-oauth.service.js';
 import { SESSION_COOKIE, SessionService } from '../shared/session.service.js';
 import { UsersService } from '../../users/users.service.js';
+import { RateLimit } from '../../common/rate-limit.js';
 
 export type GoogleAuthError =
   | 'google_denied'
@@ -52,6 +53,7 @@ export class GoogleAuthController {
 
   /** Starts the flow: state in Redis, then a redirect to Google's consent screen. */
   @Get('google')
+  @RateLimit({ limit: 20, windowS: 600 })
   async start(@Query('redirect') redirect: unknown, @Res() res: Response): Promise<void> {
     if (!this.google.isConfigured) {
       throw new ServiceUnavailableException('Google login is not configured');

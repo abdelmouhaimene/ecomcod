@@ -111,6 +111,20 @@ export function CommentManager(): React.JSX.Element {
         }
     };
 
+    const handleApprove = async (comment: PublicComment) => {
+        setFormError(null);
+        setNotice(null);
+        setDeletingId(comment.id);
+        try {
+            const approved = await adminApi.approveComment(comment.id);
+            setComments((current) => current.map((item) => (item.id === comment.id ? approved : item)));
+        } catch (caught) {
+            setFormError(apiMessage(caught, t('deleteCommentError')));
+        } finally {
+            setDeletingId(null);
+        }
+    };
+
     const handleDelete = async (comment: PublicComment) => {
         setFormError(null);
         setNotice(null);
@@ -341,6 +355,9 @@ export function CommentManager(): React.JSX.Element {
                                                             ? t('commentSourceAdmin')
                                                             : t('commentSourceUser')}
                                                     </span>
+                                                    {comment.approved ? null : (
+                                                        <span className="badge inactive">{t('commentPending')}</span>
+                                                    )}
                                                 </div>
                                             </div>
                                         </td>
@@ -373,13 +390,25 @@ export function CommentManager(): React.JSX.Element {
                                                         </button>
                                                     </div>
                                                 ) : (
-                                                    <button
-                                                        type="button"
-                                                        className="button danger small"
-                                                        onClick={() => setConfirmId(comment.id)}
-                                                    >
-                                                        {t('delete')}
-                                                    </button>
+                                                    <div className="inline-confirm">
+                                                        {comment.approved ? null : (
+                                                            <button
+                                                                type="button"
+                                                                className="button small"
+                                                                onClick={() => void handleApprove(comment)}
+                                                                disabled={deletingId === comment.id}
+                                                            >
+                                                                {t('commentApprove')}
+                                                            </button>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            className="button danger small"
+                                                            onClick={() => setConfirmId(comment.id)}
+                                                        >
+                                                            {t('delete')}
+                                                        </button>
+                                                    </div>
                                                 )}
                                             </td>
                                         ) : null}

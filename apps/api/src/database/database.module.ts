@@ -20,6 +20,7 @@ import { AddOrderShipping1795720000000 } from './migrations/1795720000000-AddOrd
 import { AddProductDimensions1795730000000 } from './migrations/1795730000000-AddProductDimensions.js';
 import { OrderLifecycle1795750000000 } from './migrations/1795750000000-OrderLifecycle.js';
 import { CreateTracking1795760000000 } from './migrations/1795760000000-CreateTracking.js';
+import { CommentApproval1795770000000 } from './migrations/1795770000000-CommentApproval.js';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { CreateTracking1795760000000 } from './migrations/1795760000000-CreateTr
           AddProductDimensions1795730000000,
           OrderLifecycle1795750000000,
           CreateTracking1795760000000,
+          CommentApproval1795770000000,
         ];
 
         return {

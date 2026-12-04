@@ -86,6 +86,27 @@ function inOneHour(): string {
     return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
+/**
+ * Other orders from the same phone: open ones suggest a duplicate, returned
+ * ones a customer who refuses parcels. Nothing is shown for a first order.
+ */
+function PhoneHistory({ order, t }: { order: AdminOrder; t: Translate }): React.JSX.Element | null {
+    const history = order.phoneHistory;
+    if (!history) return null;
+    const parts: string[] = [];
+    if (history.open > 0) parts.push(`${history.open} ${t('ordPhoneOpen')}`);
+    if (history.returned > 0) parts.push(`${history.returned} ${t('ordPhoneReturned')}`);
+    if (history.cancelled > 0) parts.push(`${history.cancelled} ${t('ordPhoneCancelled')}`);
+    if (history.delivered > 0) parts.push(`${history.delivered} ${t('ordPhoneDelivered')}`);
+    if (parts.length === 0) return null;
+    const warn = history.open > 0 || history.returned > 0;
+    return (
+        <span className={warn ? 'order-sub danger' : 'order-sub'} title={t('ordPhoneHistory')}>
+            {parts.join(' · ')}
+        </span>
+    );
+}
+
 function StatusBadge({ status, t }: { status: OrderStatus; t: Translate }): React.JSX.Element {
     return <span className={`badge order-status ${STATUS_TONE[status]}`}>{t(STATUS_KEYS[status])}</span>;
 }
@@ -312,6 +333,7 @@ export function OrderManager(): React.JSX.Element {
                                         <td>
                                             {order.customerName ?? '-'}
                                             <span className="order-sub">{order.customerPhone ?? ''}</span>
+                                            <PhoneHistory order={order} t={t} />
                                         </td>
                                         <td>
                                             <OrderProducts order={order} />
@@ -626,6 +648,7 @@ function OrderDetail({ orderId, onClose, onChanged }: OrderDetailProps): React.J
                             <a href={`tel:${order.customerPhone}`}>{order.customerPhone}</a>
                         </p>
                     ) : null}
+                    <PhoneHistory order={order} t={t} />
                     <p className="ship-meta">
                         {[order.communeName, order.wilayaName].filter(Boolean).join(', ')}
                     </p>

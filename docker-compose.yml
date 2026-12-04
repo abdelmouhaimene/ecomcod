@@ -1,3 +1,23 @@
+# Production stack. Only Caddy is published (ports 80/443): it gets HTTPS
+# certificates automatically, compresses responses and routes each request:
+#
+#   STORE_DOMAIN  /v1/webhooks/*   -> shipping (carrier status webhooks)
+#                 /v1/*, /uploads/*, /api/auth/* -> api
+#                 everything else  -> web
+#   ADMIN_DOMAIN  /v1/*, /uploads/* -> api
+#                 everything else  -> dashboard
+#
+# Browsers call the API on the same origin, so web and dashboard are built
+# with an empty NEXT_PUBLIC_API_URL. Copy .env.example to .env and fill it in:
+# `docker compose up` stops with a message when a required value is missing.
+
+x-database-env: &database-env
+  DATABASE_HOST: postgres
+  DATABASE_PORT: "5432"
+  DATABASE_USER: ${DATABASE_USER:-ecomcod}
+  DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+  DATABASE_NAME: ${DATABASE_NAME:-ecomcod_db}
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -5,10 +25,9 @@ services:
     restart: always
     environment:
       POSTGRES_USER: ${DATABASE_USER:-ecomcod}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-ecomcod_secret}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
       POSTGRES_DB: ${DATABASE_NAME:-ecomcod_db}
-    ports:
-      - "5432:5432"
+    # No published port: only the apps on the internal network reach it.
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -23,16 +42,16 @@ services:
     image: redis:7-alpine
     container_name: ecomcod-redis
     restart: always
-    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis_secret}
-    ports:
-      - "6379:6379"
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_secret}", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping"]
       interval: 10s
       timeout: 5s
       retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     networks:
       - ecomcod-network
 
@@ -45,22 +64,34 @@ services:
       target: runner-nestjs
     container_name: ecomcod-api
     restart: always
-    ports:
-      - "3002:3002"
     environment:
-      - NODE_ENV=production
-      - PORT=3002
-      - DATABASE_HOST=postgres
-      - DATABASE_PORT=5432
-      - DATABASE_USER=${DATABASE_USER:-ecomcod}
-      - DATABASE_PASSWORD=${DATABASE_PASSWORD:-ecomcod_secret}
-      - DATABASE_NAME=${DATABASE_NAME:-ecomcod_db}
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - REDIS_PASSWORD=${REDIS_PASSWORD:-redis_secret}
-      - SHIPPING_URL=http://shipping:3003/v1
-      - SHIPPING_INTERNAL_API_KEY=${SHIPPING_INTERNAL_API_KEY:-}
-      - SECRETS_ENCRYPTION_KEY=${SECRETS_ENCRYPTION_KEY:-}
+      <<: *database-env
+      NODE_ENV: production
+      PORT: "3002"
+      # Requests arrive through Caddy: read the visitor IP from X-Forwarded-For.
+      TRUST_PROXY: "1"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      OTP_SECRET: ${OTP_SECRET:?Set OTP_SECRET in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      CORS_ORIGINS: https://${STORE_DOMAIN:?Set STORE_DOMAIN in .env},https://${ADMIN_DOMAIN:?Set ADMIN_DOMAIN in .env}
+      FRONTEND_URL: https://${STORE_DOMAIN}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: https://${STORE_DOMAIN}/api/auth/callback/google
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SHIPPING_URL: http://shipping:3003/v1
+      SHIPPING_INTERNAL_API_KEY: ${SHIPPING_INTERNAL_API_KEY:?Set SHIPPING_INTERNAL_API_KEY in .env}
+      SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-}
+    volumes:
+      # Product, gallery and store images survive rebuilds and redeploys.
+      - uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -78,22 +109,15 @@ services:
       target: runner-nestjs
     container_name: ecomcod-shipping
     restart: always
-    # Internal service: only the API calls it. Expose 3003 publicly (behind a
-    # reverse proxy) only for the /v1/webhooks/* routes carriers call.
-    ports:
-      - "3003:3003"
     environment:
-      - NODE_ENV=production
-      - PORT=3003
-      - DATABASE_HOST=postgres
-      - DATABASE_PORT=5432
-      - DATABASE_USER=${DATABASE_USER:-ecomcod}
-      - DATABASE_PASSWORD=${DATABASE_PASSWORD:-ecomcod_secret}
-      - DATABASE_NAME=${DATABASE_NAME:-ecomcod_db}
-      - INTERNAL_API_KEY=${SHIPPING_INTERNAL_API_KEY:-}
-      - CREDENTIALS_ENCRYPTION_KEY=${SHIPPING_CREDENTIALS_KEY:-}
-      - PUBLIC_BASE_URL=${SHIPPING_PUBLIC_URL:-http://localhost:3003}
-      - API_EVENTS_URL=http://api:3002/v1/internal/shipping/events
+      <<: *database-env
+      NODE_ENV: production
+      PORT: "3003"
+      INTERNAL_API_KEY: ${SHIPPING_INTERNAL_API_KEY}
+      CREDENTIALS_ENCRYPTION_KEY: ${SHIPPING_CREDENTIALS_KEY:?Set SHIPPING_CREDENTIALS_KEY in .env}
+      # Carriers post status updates to https://STORE_DOMAIN/v1/webhooks/...
+      PUBLIC_BASE_URL: https://${STORE_DOMAIN}
+      API_EVENTS_URL: http://api:3002/v1/internal/shipping/events
     depends_on:
       postgres:
         condition: service_healthy
@@ -106,14 +130,13 @@ services:
       dockerfile: Dockerfile
       args:
         APP_NAME: web
+        NEXT_PUBLIC_API_URL: ""
       target: runner-nextjs
     container_name: ecomcod-web
     restart: always
-    ports:
-      - "3000:3000"
     environment:
-      - NODE_ENV=production
-      - PORT=3000
+      NODE_ENV: production
+      PORT: "3000"
     networks:
       - ecomcod-network
 
@@ -123,20 +146,45 @@ services:
       dockerfile: Dockerfile
       args:
         APP_NAME: dashboard
+        NEXT_PUBLIC_API_URL: ""
       target: runner-nextjs
     container_name: ecomcod-dashboard
     restart: always
-    ports:
-      - "3001:3001"
     environment:
-      - NODE_ENV=production
-      - PORT=3001
+      NODE_ENV: production
+      PORT: "3001"
+    networks:
+      - ecomcod-network
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: ecomcod-caddy
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      STORE_DOMAIN: ${STORE_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+      - shipping
+      - web
+      - dashboard
     networks:
       - ecomcod-network
 
 volumes:
   postgres-data:
   redis-data:
+  uploads:
+  caddy-data:
+  caddy-config:
 
 networks:
   ecomcod-network:

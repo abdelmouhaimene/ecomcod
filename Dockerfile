@@ -36,6 +36,10 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 FROM base AS builder
 WORKDIR /app
 ARG APP_NAME
+# Inlined into the browser bundle of web and dashboard at build time. Empty
+# means "same origin": the reverse proxy sends /v1 and /uploads to the API.
+ARG NEXT_PUBLIC_API_URL=""
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 
 # Copy the installed node_modules from installer
 COPY --from=installer /app/ .
@@ -53,7 +57,7 @@ WORKDIR /app
 ARG APP_NAME
 
 ENV NODE_ENV=production
-ENV HOSTNAME="0.0.0.1"
+ENV HOSTNAME="0.0.0.0"
 
 # Don't run production as root
 RUN addgroup --system --gid 1001 nodejs && \
@@ -81,6 +85,9 @@ ENV NODE_ENV=production
 # Don't run production as root
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nestjs
+
+# Product images are written here; mount a volume on it to keep them.
+RUN mkdir -p /app/uploads && chown nestjs:nodejs /app/uploads
 
 # We need the production node_modules and the built dist for the api
 COPY --from=builder --chown=nestjs:nodejs /app/apps/${APP_NAME}/package.json ./apps/${APP_NAME}/package.json

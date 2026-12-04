@@ -14,6 +14,8 @@ export interface PublicComment<TDate = string> {
     rating: number;
     /** Internal origin: real verified user or admin-authored fake testimonial. */
     source: CommentSource;
+    /** False while a customer review waits for the store's approval. */
+    approved: boolean;
     createdAt: TDate;
     updatedAt: TDate;
 }

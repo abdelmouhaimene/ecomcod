@@ -97,6 +97,7 @@ describe('OrdersService', () => {
     let release: ReturnType<typeof vi.fn>;
     let acquire: ReturnType<typeof vi.fn>;
     let priceShipping: ReturnType<typeof vi.fn>;
+    let placeNames: ReturnType<typeof vi.fn>;
     let forProducts: ReturnType<typeof vi.fn>;
     let onOrderPlaced: ReturnType<typeof vi.fn>;
     let savedItems: Array<Record<string, unknown>>;
@@ -176,6 +177,7 @@ describe('OrdersService', () => {
         };
         forProducts = vi.fn(async () => ({ weight: 7.5 }));
         onOrderPlaced = vi.fn(async () => undefined);
+        placeNames = vi.fn(async () => ({ wilayaName: 'Alger', communeName: 'Alger Centre' }));
         priceShipping = vi.fn(async () => ({
             carrierCode: 'yalidine',
             carrierName: 'Yalidine',
@@ -204,7 +206,7 @@ describe('OrdersService', () => {
                     },
                 },
                 { provide: LockService, useValue: { acquire } },
-                { provide: ShippingQuotesService, useValue: { price: priceShipping } },
+                { provide: ShippingQuotesService, useValue: { price: priceShipping, placeNames: placeNames } },
                 { provide: ParcelService, useValue: { forProducts } },
                 { provide: ConversionsService, useValue: { onOrderPlaced } },
                 {
@@ -491,6 +493,23 @@ describe('OrdersService', () => {
             communeCode: '1601',
             shipping: { carrierCode: 'yalidine', deliveryType: 'STOP_DESK', stopDeskId: '160101' },
             ...overrides,
+        });
+
+        it('stores the official place names, not the ones sent by the browser', async () => {
+            await service.create(web({ wilayaName: 'Fake', communeName: 'Fake' }));
+
+            expect(placeNames).toHaveBeenCalledWith('16', '1601');
+            expect(savedOrder).toMatchObject({ wilayaName: 'Alger', communeName: 'Alger Centre' });
+        });
+
+        it('requires a phone number', async () => {
+            await expect(service.create(web({ customerPhone: null }))).rejects.toThrow('A phone number is required.');
+        });
+
+        it('ignores a tax amount sent by the storefront', async () => {
+            await service.create(web({ taxAmount: 5000 }));
+
+            expect(savedOrder).toMatchObject({ taxAmount: 0 });
         });
 
         it('saves web orders as NEW without touching stock', async () => {

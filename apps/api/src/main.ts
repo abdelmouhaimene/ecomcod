@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 import cookieParser from 'cookie-parser';
 import express from 'express';
@@ -9,7 +10,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { applyEnvProxy } from './common/http-proxy.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // .env files are loaded now; use the proxy if one is set and reachable.
   await applyEnvProxy();
 
@@ -20,6 +21,10 @@ async function bootstrap() {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
+
+  // Behind Caddy/nginx: take the visitor IP from X-Forwarded-For (rate limits).
+  const trustedProxies = Number(config.get('TRUST_PROXY') ?? 0);
+  if (trustedProxies > 0) app.set('trust proxy', trustedProxies);
 
   app.use(cookieParser());
   app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));

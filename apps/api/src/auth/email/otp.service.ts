@@ -60,7 +60,7 @@ export class OtpService {
             CODE_TTL_S,
         ); // overwrites any previous code
 
-        await this.mail.sendVerificationCode(email, code, CODE_TTL_S / 60);
+        await this.mail.sendVerificationCode(email, code, CODE_TTL_S / 60, purpose);
     }
 
     async verifyCode(rawEmail: string, code: string, purpose: OtpPurpose = 'signup'): Promise<void> {

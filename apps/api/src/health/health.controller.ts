@@ -1,8 +1,10 @@
 import { Controller, Get, Inject } from '@nestjs/common';
+import { SkipRateLimit } from '../common/rate-limit.js';
 import { HealthCheckService, HealthCheck, TypeOrmHealthIndicator } from '@nestjs/terminus';
 import Redis from 'ioredis';
 
 @Controller('health')
+@SkipRateLimit()
 export class HealthController {
   constructor(
     private health: HealthCheckService,

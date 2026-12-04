@@ -182,6 +182,18 @@ export interface OrderEventSummary<TDate = string> {
     createdAt: TDate;
 }
 
+/**
+ * Other web orders placed with the same phone number, so the team spots
+ * duplicates and customers who often refuse parcels before confirming.
+ */
+export interface OrderPhoneHistory {
+    /** Still in progress: waiting for the call, confirmed or shipped. */
+    open: number;
+    delivered: number;
+    returned: number;
+    cancelled: number;
+}
+
 /** What the dashboard sees: the customer view plus internal follow-up data. */
 export interface AdminOrder<TDate = string> extends PublicOrder<TDate> {
     userId: string | null;
@@ -198,6 +210,8 @@ export interface AdminOrder<TDate = string> extends PublicOrder<TDate> {
     cancelReason: string | null;
     /** NONE: stock untouched; DEDUCTED: units left (confirmed); RESTORED: units came back. */
     stockState: 'NONE' | 'DEDUCTED' | 'RESTORED';
+    /** Other orders with this phone; null without a phone. */
+    phoneHistory: OrderPhoneHistory | null;
     /** Filled on the detail endpoint only. */
     events?: OrderEventSummary<TDate>[];
 }

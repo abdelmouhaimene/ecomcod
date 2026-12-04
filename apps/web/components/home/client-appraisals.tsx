@@ -98,11 +98,14 @@ export function ClientAppraisals() {
         content: content.trim(),
         rating,
       });
-      setComments((current) => [created, ...current]);
+      // A customer review shows up once the store approves it.
+      if (created.approved) {
+        setComments((current) => [created, ...current]);
+        setActiveIndex(0);
+        scrollRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
+      }
       setContent('');
       setRating(5);
-      setActiveIndex(0);
-      scrollRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
       setNotice('success');
     } catch {
       setNotice('error');

@@ -32,6 +32,13 @@ export class CommentsController {
         return this.comments.createFake(dto);
     }
 
+    @Post(':id/approve')
+    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @HttpCode(200)
+    approve(@Param('id', ParseUUIDPipe) id: string): Promise<PublicComment<Date>> {
+        return this.comments.approve(id);
+    }
+
     @Delete(':id')
     @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
     @HttpCode(204)

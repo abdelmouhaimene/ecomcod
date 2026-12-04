@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, Logger, Post, UseGuards } from '@nestjs/common';
 import type { ShipmentStatusEvent } from '@repo/types';
+import { SkipRateLimit } from '../common/rate-limit.js';
 import { ShippingServiceGuard } from '../shipping/shipping-service.guard.js';
 import { OrderLifecycleService } from './order-lifecycle.service.js';
 
@@ -9,6 +10,7 @@ import { OrderLifecycleService } from './order-lifecycle.service.js';
  */
 @Controller({ path: 'internal/shipping', version: '1' })
 @UseGuards(ShippingServiceGuard)
+@SkipRateLimit()
 export class InternalShippingEventsController {
     private readonly logger = new Logger(InternalShippingEventsController.name);
 

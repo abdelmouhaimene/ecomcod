@@ -11,6 +11,7 @@ import { SessionGuard } from '../auth/shared/session.guard.js';
 import type { User } from '../users/entities/user.entity.js';
 import { CommentsService, type PublicCommentWithDates } from './comments.service.js';
 import { CreateCommentDto } from './dto/comment.dto.js';
+import { RateLimit } from '../common/rate-limit.js';
 
 /** Public testimonials; writes require a verified customer session. */
 @Controller({ path: 'comments', version: '1' })
@@ -19,10 +20,11 @@ export class PublicCommentsController {
 
     @Get()
     findAll(): Promise<PublicCommentWithDates[]> {
-        return this.comments.findAll();
+        return this.comments.findApproved();
     }
 
     @Post()
+    @RateLimit({ limit: 5, windowS: 600 }, { limit: 20, windowS: 86400 })
     @UseGuards(SessionGuard)
     @HttpCode(201)
     create(

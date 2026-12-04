@@ -126,7 +126,7 @@
       "ratingStar": "Noter {count} étoiles",
       "submit": "Publier le commentaire",
       "submitting": "Publication…",
-      "success": "Merci — votre commentaire a été publié.",
+      "success": "Merci ! Votre avis apparaîtra dès que la boutique l’aura validé.",
       "error": "Impossible de publier votre commentaire. Réessayez.",
       "verifiedOnly": "Connectez-vous avec un compte vérifié pour commenter.",
       "verifyEmail": "Vérifiez votre adresse e-mail pour laisser un commentaire.",

@@ -33,6 +33,10 @@ export class Comment {
     @Column({ type: 'varchar', length: 10, default: 'USER' })
     source: CommentSource;
 
+    /** Customer reviews start hidden until the store approves them. */
+    @Column({ type: 'boolean', default: true })
+    approved: boolean;
+
     /** Null for admin-authored testimonials; not exposed on the public wire. */
     @Column({ type: 'uuid', nullable: true })
     userId: string | null;

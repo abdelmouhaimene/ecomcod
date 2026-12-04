@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { RateLimitGuard } from './common/rate-limit.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { CacheModule } from './cache/cache.module.js';
@@ -48,6 +50,6 @@ import { TrackingModule } from './tracking/tracking.module.js';
     TrackingModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: RateLimitGuard }],
 })
 export class AppModule {}
