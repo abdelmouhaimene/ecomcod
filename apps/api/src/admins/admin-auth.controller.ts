@@ -57,8 +57,11 @@ export class AdminAuthController {
   async changePassword(
     @CurrentAdmin() admin: Admin,
     @Body() dto: ChangeAdminPasswordDto,
+    @Req() req: Request,
   ): Promise<MessageResponse> {
     await this.admins.changePassword(admin.id, dto);
+    // Other devices are signed out; this one stays signed in.
+    await this.sessions.endAllForAdmin(admin.id, req.cookies?.[ADMIN_SESSION_COOKIE] as string | undefined);
     return { message: 'Password updated successfully' };
   }
 

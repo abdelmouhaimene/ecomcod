@@ -16,6 +16,7 @@ describe('AdminAuthController', () => {
   let sessions: {
     createForAdmin: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
+    endAllForAdmin: ReturnType<typeof vi.fn>;
     cookieFor: ReturnType<typeof vi.fn>;
     cookieOptions: Record<string, unknown>;
   };
@@ -30,6 +31,7 @@ describe('AdminAuthController', () => {
     sessions = {
       createForAdmin: vi.fn(async () => ({ token: 'admin-token', maxAge: null })),
       destroy: vi.fn(async () => undefined),
+      endAllForAdmin: vi.fn(async () => 2),
       cookieFor: vi.fn(() => ({ httpOnly: true, path: '/' })),
       cookieOptions: { httpOnly: true, path: '/' },
     };
@@ -86,14 +88,16 @@ describe('AdminAuthController', () => {
     });
   });
 
-  it('changes the password of the current admin', async () => {
+  it('changes the password and signs out the other devices', async () => {
     const admin = { id: 'a1' } as Admin;
     const dto = { currentPassword: 'admin', newPassword: 'newsecret456' };
+    const req = { cookies: { [ADMIN_SESSION_COOKIE]: 'admin-token' } };
 
-    await expect(controller.changePassword(admin, dto)).resolves.toEqual({
+    await expect(controller.changePassword(admin, dto, req as never)).resolves.toEqual({
       message: 'Password updated successfully',
     });
     expect(admins.changePassword).toHaveBeenCalledWith('a1', dto);
+    expect(sessions.endAllForAdmin).toHaveBeenCalledWith('a1', 'admin-token');
   });
 
   it('destroys only the admin session on logout', async () => {

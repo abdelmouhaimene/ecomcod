@@ -20,20 +20,77 @@ function hashKey(token: string): string {
 }
 
 describe('SessionService', () => {
-  let redis: {
-    set: ReturnType<typeof vi.fn>;
-    get: ReturnType<typeof vi.fn>;
-    del: ReturnType<typeof vi.fn>;
-  };
+  let redis: ReturnType<typeof fakeRedis>;
   let service: SessionService;
 
-  beforeEach(() => {
-    redis = {
-      set: vi.fn(async () => 'OK'),
-      get: vi.fn(async () => 'user-1'),
-      del: vi.fn(async () => 1),
+  /** Strings and sets in memory; `multi()` runs the same commands in order. */
+  function fakeRedis() {
+    const values = new Map<string, string>();
+    const sets = new Map<string, Set<string>>();
+    const commands = {
+      set: vi.fn(async (key: string, value: string) => {
+        values.set(key, value);
+        return 'OK';
+      }),
+      get: vi.fn(async (key: string) => values.get(key) ?? null),
+      del: vi.fn(async (...keys: string[]) => keys.filter((key) => values.delete(key)).length),
+      sadd: vi.fn(async (key: string, ...members: string[]) => {
+        const set = sets.get(key) ?? new Set<string>();
+        members.forEach((member) => set.add(member));
+        sets.set(key, set);
+        return members.length;
+      }),
+      srem: vi.fn(async (key: string, ...members: string[]) =>
+        members.filter((member) => sets.get(key)?.delete(member)).length,
+      ),
+      smembers: vi.fn(async (key: string) => [...(sets.get(key) ?? [])]),
+      expire: vi.fn(async () => 1),
     };
+    const multi = () => {
+      const queued: Array<() => Promise<unknown>> = [];
+      const chain: Record<string, unknown> = {
+        exec: async () => {
+          const results = [];
+          for (const run of queued) results.push([null, await run()]);
+          return results;
+        },
+      };
+      for (const [name, command] of Object.entries(commands)) {
+        chain[name] = (...args: unknown[]) => {
+          queued.push(() => (command as (...a: unknown[]) => Promise<unknown>)(...args));
+          return chain;
+        };
+      }
+      return chain;
+    };
+    return { ...commands, multi, values };
+  }
+
+  beforeEach(() => {
+    redis = fakeRedis();
     service = new SessionService(redis as unknown as Redis, createConfig());
+  });
+
+  it('ends every session of a customer except the current one', async () => {
+    const phone = await service.create('user-1', true);
+    const laptop = await service.create('user-1', true);
+    const other = await service.create('user-2', true);
+
+    await expect(service.endAllForUser('user-1', laptop.token)).resolves.toBe(1);
+
+    await expect(service.getUserId(phone.token)).resolves.toBeNull();
+    await expect(service.getUserId(laptop.token)).resolves.toBe('user-1');
+    await expect(service.getUserId(other.token)).resolves.toBe('user-2');
+  });
+
+  it('ends admin sessions without touching the customer with the same id', async () => {
+    const admin = await service.createForAdmin('id-1');
+    const customer = await service.create('id-1');
+
+    await service.endAllForAdmin('id-1');
+
+    await expect(service.getAdminId(admin.token)).resolves.toBeNull();
+    await expect(service.getUserId(customer.token)).resolves.toBe('id-1');
   });
 
   it('creates a remembered session with a persistent cookie', async () => {
@@ -83,6 +140,7 @@ describe('SessionService', () => {
 
   it('resolves a user from a token', async () => {
     const token = 'a-token';
+    redis.values.set(hashKey(token), 'user-1');
 
     await expect(service.getUserId(token)).resolves.toBe('user-1');
     expect(redis.get).toHaveBeenCalledWith(hashKey(token));

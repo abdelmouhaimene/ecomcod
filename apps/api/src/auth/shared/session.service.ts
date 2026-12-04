@@ -44,7 +44,16 @@ export class SessionService {
 
     /** Only a hash of the token is stored, so a Redis leak cannot be replayed. */
     private key(token: string): string {
-        return `sess:${createHash('sha256').update(token).digest('hex')}`;
+        return `sess:${this.hash(token)}`;
+    }
+
+    private hash(token: string): string {
+        return createHash('sha256').update(token).digest('hex');
+    }
+
+    /** Hashes of every session of one account, to end them all at once. */
+    private indexKey(subject: string): string {
+        return `sess:index:${subject}`;
     }
 
     /**
@@ -63,7 +72,14 @@ export class SessionService {
     private async createWithValue(value: string, remember: boolean): Promise<CreatedSession> {
         const ttlS = remember ? this.ttlS : this.shortTtlS;
         const token = randomBytes(32).toString('base64url');
-        await this.redis.set(this.key(token), value, 'EX', ttlS);
+        const index = this.indexKey(value);
+        await this.redis
+            .multi()
+            .set(this.key(token), value, 'EX', ttlS)
+            .sadd(index, this.hash(token))
+            // The index lives as long as the longest session it lists.
+            .expire(index, this.ttlS)
+            .exec();
         return { token, maxAge: remember ? ttlS * 1000 : null };
     }
 
@@ -91,7 +107,34 @@ export class SessionService {
 
     async destroy(token: string | undefined): Promise<void> {
         if (!token) return;
+        const value = await this.redis.get(this.key(token));
         await this.redis.del(this.key(token));
+        if (value) await this.redis.srem(this.indexKey(value), this.hash(token));
+    }
+
+    /**
+     * Ends every session of a customer, e.g. after a password change or reset,
+     * so a stolen session stops working. `keepToken` keeps the current one.
+     */
+    endAllForUser(userId: string, keepToken?: string): Promise<number> {
+        return this.endAll(userId, keepToken);
+    }
+
+    endAllForAdmin(adminId: string, keepToken?: string): Promise<number> {
+        return this.endAll(`${ADMIN_SUBJECT_PREFIX}${adminId}`, keepToken);
+    }
+
+    private async endAll(subject: string, keepToken?: string): Promise<number> {
+        const index = this.indexKey(subject);
+        const keep = keepToken ? this.hash(keepToken) : null;
+        const hashes = (await this.redis.smembers(index)).filter((hash) => hash !== keep);
+        if (hashes.length === 0) return 0;
+        await this.redis
+            .multi()
+            .del(...hashes.map((hash) => `sess:${hash}`))
+            .srem(index, ...hashes)
+            .exec();
+        return hashes.length;
     }
 
     get cookieOptions(): CookieOptions {
