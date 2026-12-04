@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CreateShipping1795700000000 } from './migrations/1795700000000-CreateShipping.js';
 import { AddShipmentPayment1795740000000 } from './migrations/1795740000000-AddShipmentPayment.js';
+import { PendingApiEvents1795780000000 } from './migrations/1795780000000-PendingApiEvents.js';
 
 /**
  * Shares the API's Postgres database. Every table is prefixed `shipping_` and
@@ -25,7 +26,7 @@ import { AddShipmentPayment1795740000000 } from './migrations/1795740000000-AddS
           autoLoadEntities: true,
           // WARNING: never synchronize in production; migrations own the schema there.
           synchronize: !isProduction,
-          migrations: [CreateShipping1795700000000, AddShipmentPayment1795740000000],
+          migrations: [CreateShipping1795700000000, AddShipmentPayment1795740000000, PendingApiEvents1795780000000],
           migrationsRun: true,
           migrationsTableName: 'shipping_migrations',
           ssl: isProduction ? { rejectUnauthorized: false } : false,

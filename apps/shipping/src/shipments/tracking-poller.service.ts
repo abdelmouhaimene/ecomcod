@@ -10,10 +10,15 @@ import { ShipmentsService } from './shipments.service.js';
 /** Shipments refreshed per round; keeps carrier quotas safe. */
 const BATCH_SIZE = 50;
 
+/** Webhook carriers are also polled, much less often, in case a webhook was lost. */
+const WEBHOOK_BACKUP_FACTOR = 12;
+
 /**
  * Carriers without webhooks (Ecotrack...) are polled: every
  * `TRACKING_POLL_INTERVAL_MINUTES` (0 disables), open shipments not updated
- * for one interval are refreshed from the carrier.
+ * for one interval are refreshed from the carrier. Shipments of webhook
+ * carriers (Yalidine, ZR...) are refreshed only after 12 intervals without
+ * news (6 hours by default), as a safety net for missed webhooks.
  */
 @Injectable()
 export class TrackingPoller implements OnModuleInit, OnApplicationShutdown {
@@ -47,23 +52,31 @@ export class TrackingPoller implements OnModuleInit, OnApplicationShutdown {
     if (this.running) return 0;
     this.running = true;
     try {
-      const polledCarriers = this.registry
-        .catalog()
-        .filter((carrier) => carrier.implemented && !carrier.capabilities.webhooks)
-        .map((carrier) => carrier.code);
-      if (polledCarriers.length === 0) return 0;
-
-      const staleBefore = new Date(Date.now() - this.intervalMs);
-      const due = await this.shipments.find({
-        where: {
-          carrierCode: In(polledCarriers),
-          trackingNumber: Not(IsNull()),
-          status: Not(In([...TERMINAL_SHIPMENT_STATUSES])),
-          updatedAt: Or(LessThan(staleBefore), IsNull()),
+      const implemented = this.registry.catalog().filter((carrier) => carrier.implemented);
+      const groups = [
+        { codes: implemented.filter((c) => !c.capabilities.webhooks).map((c) => c.code), staleMs: this.intervalMs },
+        {
+          codes: implemented.filter((c) => c.capabilities.webhooks).map((c) => c.code),
+          staleMs: this.intervalMs * WEBHOOK_BACKUP_FACTOR,
         },
-        order: { updatedAt: 'ASC' },
-        take: BATCH_SIZE,
-      });
+      ].filter((group) => group.codes.length > 0);
+
+      const due: Shipment[] = [];
+      for (const group of groups) {
+        due.push(
+          ...(await this.shipments.find({
+            where: {
+              carrierCode: In(group.codes),
+              trackingNumber: Not(IsNull()),
+              status: Not(In([...TERMINAL_SHIPMENT_STATUSES])),
+              updatedAt: Or(LessThan(new Date(Date.now() - group.staleMs)), IsNull()),
+            },
+            order: { updatedAt: 'ASC' },
+            take: BATCH_SIZE - due.length,
+          })),
+        );
+        if (due.length >= BATCH_SIZE) break;
+      }
 
       let refreshed = 0;
       for (const shipment of due) {
