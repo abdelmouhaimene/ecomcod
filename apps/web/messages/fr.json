@@ -328,7 +328,10 @@
     "wilayaRequired": "Veuillez sélectionner une wilaya.",
     "communeRequired": "Veuillez sélectionner une commune.",
     "errorOutOfStock": "Un article n'est plus disponible dans la quantité demandée.",
-    "errorInvalidOrder": "La commande n'a pas pu être acceptée. Vérifiez votre sac.",
+    "errorItemUnavailable": "Un produit de votre sac n'est plus vendu. Retirez-le puis réessayez.",
+    "errorOfferInvalid": "Une offre de votre sac ne peut plus être appliquée. Vérifiez vos offres.",
+    "errorDeliveryUnavailable": "Ce mode de livraison n'est pas disponible pour le moment. Choisissez-en un autre.",
+    "errorDeliveryDown": "Les tarifs de livraison ne peuvent pas être vérifiés pour le moment. Réessayez dans un instant.",
     "errorNetwork": "Impossible de joindre le service de commande. Veuillez réessayer.",
     "errorGeneric": "Une erreur est survenue lors de la commande. Veuillez réessayer.",
     "errorWithMessage": "La commande n'a pas pu être passée : {message}",
@@ -355,7 +358,8 @@
     "agencyRequired": "Veuillez choisir une agence de retrait.",
     "shippingPending": "À choisir",
     "offerOrder": "Offre limitée",
-    "noOfferSelected": "Aucune offre sélectionnée. Ouvrez une offre pour la commander."
+    "noOfferSelected": "Aucune offre sélectionnée. Ouvrez une offre pour la commander.",
+    "errorTooManyOrders": "Vous avez passé plusieurs commandes en peu de temps. Patientez un peu ou appelez-nous pour finaliser votre commande."
   },
   "tracking": {
     "vaultBadge": "COFFRE D'EXPÉDITION",
