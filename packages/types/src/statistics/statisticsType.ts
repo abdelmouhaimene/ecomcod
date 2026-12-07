@@ -51,7 +51,22 @@ export interface StatisticsMoney {
     grossProfit: number;
 }
 
-export interface StatisticsSummary extends StatisticsFunnel, StatisticsMoney {
+/** Ad spend against the orders it brought, in DZD. */
+export interface StatisticsAds {
+    /** Spend of the period (by spend day), converted at each account's rate. */
+    adSpend: number;
+    /** grossProfit − adSpend. */
+    netProfit: number;
+    /** adSpend ÷ orders placed. */
+    costPerOrder: number | null;
+    costPerConfirmed: number | null;
+    /** adSpend ÷ delivered: what a real customer costs. */
+    costPerDelivered: number | null;
+    /** Delivered revenue ÷ adSpend. */
+    roas: number | null;
+}
+
+export interface StatisticsSummary extends StatisticsFunnel, StatisticsMoney, StatisticsAds {
     /** grossProfit ÷ revenue. */
     marginRate: number | null;
     profitPerDelivered: number | null;
@@ -67,11 +82,20 @@ export interface StatisticsSummary extends StatisticsFunnel, StatisticsMoney {
     missingFeeCount: number;
     /** Delivered orders with no recorded stock cost (counted as 0). */
     missingCostCount: number;
+    /** Most a delivered order can cost in ads before losing money (profit per delivered before ads). */
+    breakEvenCostPerDelivered: number | null;
+    netProfitPerDelivered: number | null;
+    /** Spend of campaigns not linked to a product: in the totals, in no product row. */
+    unlinkedSpend: number;
+    /** Spend of accounts with no exchange rate, in their own currencies (left out of adSpend). */
+    unconvertedSpend: { currency: string; amount: number }[];
 }
 
 export interface StatisticsBreakdownRow extends StatisticsFunnel, StatisticsMoney {
     key: string;
     label: string;
+    /** Product rows only (spend is known per campaign, campaigns per product); null elsewhere. */
+    ads: StatisticsAds | null;
 }
 
 export interface StatisticsAgentRow {
@@ -98,6 +122,7 @@ export interface StatisticsDay {
     returned: number;
     revenue: number;
     grossProfit: number;
+    adSpend: number;
 }
 
 export interface StatisticsReason {

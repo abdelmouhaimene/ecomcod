@@ -50,6 +50,17 @@ const navItems: NavItem[] = [
         ),
     },
     {
+        href: '/ads',
+        labelKey: 'navAds',
+        managerOnly: true,
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9.5v5h3l6 4.5v-14L7 9.5z" />
+                <path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" />
+            </svg>
+        ),
+    },
+    {
         href: '/clients',
         labelKey: 'navClients',
         icon: (

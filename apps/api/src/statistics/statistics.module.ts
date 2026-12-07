@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AdminsService } from '../admins/admins.service.js';
 import { Admin } from '../admins/entities/admin.entity.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
+import { AdsModule } from '../ads/ads.module.js';
 import { SessionModule } from '../auth/shared/session.module.js';
 import { OrderEvent } from '../orders/entities/order-event.entity.js';
 import { OrderItem } from '../orders/entities/order-item.entity.js';
@@ -16,6 +17,7 @@ import { StatisticsService } from './statistics.service.js';
     imports: [
         TypeOrmModule.forFeature([Order, OrderItem, OrderEvent, StockMovement, Admin]),
         forwardRef(() => SessionModule),
+        AdsModule,
     ],
     controllers: [StatisticsController],
     providers: [StatisticsService, AdminsService, AdminGuard],

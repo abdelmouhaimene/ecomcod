@@ -70,6 +70,7 @@ function useFormatters(locale: Locale) {
         money: (value: number | null) => (value === null ? '—' : `${amount.format(value)} DA`),
         percent: (value: number | null) => (value === null ? '—' : percent.format(value)),
         decimal: (value: number | null) => (value === null ? '—' : decimal.format(value)),
+        roas: (value: number | null) => (value === null ? '—' : `${decimal.format(value)}×`),
         hours: (value: number | null) =>
             value === null ? '—' : value < 1 ? `${decimal.format(value * 60)} min` : `${decimal.format(value)} h`,
         day: (value: string) =>
@@ -296,6 +297,22 @@ function KpiGrid({ report, t, format }: PartProps): React.JSX.Element {
         { label: 'stGrossProfit', value: format.money(s.grossProfit), note: `${t('stMarginNote')} ${format.percent(s.marginRate)}` },
         { label: 'stProfitPerOrder', value: format.money(s.profitPerDelivered), note: `${t('stAvgCalls')} ${format.decimal(s.averageCallAttempts)}` },
         { label: 'stAwaitingPayout', value: format.money(s.awaitingPayout), note: `${format.money(s.pipelineValue)} ${t('stPipelineNote')}` },
+        {
+            label: 'stAdSpend',
+            value: format.money(s.adSpend),
+            note: s.unlinkedSpend > 0 ? `${format.money(s.unlinkedSpend)} ${t('stUnlinkedShort')}` : t('stAdSpendNote'),
+        },
+        {
+            label: 'stCostPerDelivered',
+            value: format.money(s.costPerDelivered),
+            note: `${format.money(s.costPerOrder)} ${t('stPerOrder')} · ${format.money(s.costPerConfirmed)} ${t('stPerConfirmed')}`,
+        },
+        { label: 'stRoas', value: format.roas(s.roas), note: t('stRoasNote') },
+        {
+            label: 'stNetProfit',
+            value: format.money(s.netProfit),
+            note: `${format.money(s.netProfitPerDelivered)} ${t('stPerDelivered')} · ${t('stBreakEven')} ${format.money(s.breakEvenCostPerDelivered)}`,
+        },
     ];
     return (
         <div className="stat-grid">
@@ -304,7 +321,9 @@ function KpiGrid({ report, t, format }: PartProps): React.JSX.Element {
                     <span className="stat-label">{t(card.label)}</span>
                     <strong
                         className={
-                            (card.label === 'stGrossProfit' && s.grossProfit < 0) || (card.label === 'stReturnedOrders' && s.returned > 0)
+                            (card.label === 'stGrossProfit' && s.grossProfit < 0) ||
+                            (card.label === 'stNetProfit' && s.netProfit < 0) ||
+                            (card.label === 'stReturnedOrders' && s.returned > 0)
                                 ? 'stat-value negative'
                                 : 'stat-value'
                         }
@@ -392,11 +411,28 @@ function ProfitCard({ report, t, format }: PartProps): React.JSX.Element {
                         </dd>
                     </div>
                 ))}
-                <div className="stats-ledger-total">
+                <div className="stats-ledger-sub">
                     <dt>{t('stGrossProfit')}</dt>
                     <dd className={s.grossProfit < 0 ? 'negative' : undefined}>{format.money(s.grossProfit)}</dd>
                 </div>
+                <div>
+                    <dt>{t('stAds')}</dt>
+                    <dd>
+                        {s.adSpend > 0 ? '−' : ''}
+                        {format.money(s.adSpend)}
+                    </dd>
+                </div>
+                <div className="stats-ledger-total">
+                    <dt>{t('stNetProfit')}</dt>
+                    <dd className={s.netProfit < 0 ? 'negative' : undefined}>{format.money(s.netProfit)}</dd>
+                </div>
             </dl>
+            {s.unconvertedSpend.length > 0 ? (
+                <p className="field-hint negative">
+                    {t('stUnconverted')}{' '}
+                    {s.unconvertedSpend.map((item) => `${format.decimal(item.amount)} ${item.currency}`).join(', ')}
+                </p>
+            ) : null}
             {s.missingFeeCount > 0 ? (
                 <p className="field-hint">
                     {format.count(s.missingFeeCount)} {t('stMissingFees')}
@@ -484,7 +520,10 @@ function DailyChart({ days, t, format }: { days: StatisticsDay[]; t: Translate; 
                                 {t('stReturned')} <b>{format.count(active.returned)}</b>
                             </span>
                             <span>
-                                {t('stProfit')} <b>{format.money(active.grossProfit)}</b>
+                                {t('stAdSpend')} <b>{format.money(active.adSpend)}</b>
+                            </span>
+                            <span>
+                                {t('stNetProfit')} <b>{format.money(active.grossProfit - active.adSpend)}</b>
                             </span>
                         </div>
                     ) : null}
@@ -505,6 +544,7 @@ function rowLabel(row: StatisticsBreakdownRow, tab: BreakdownTab, t: Translate):
     if (tab === 'byDeliveryType') {
         return row.key === 'HOME' ? t('stHome') : row.key === 'STOP_DESK' ? t('stStopDesk') : t('stUnknown');
     }
+    if (tab === 'byProduct' && row.key === 'UNLINKED') return t('stUnlinkedCampaigns');
     return row.key === 'NONE' ? t('stUnknown') : row.label;
 }
 
@@ -523,6 +563,7 @@ function BreakdownTable({
     onPickProduct?: (productId: string) => void;
 }): React.JSX.Element {
     if (rows.length === 0) return <p className="empty-state">{t('stNoOrders')}</p>;
+    const withAds = tab === 'byProduct';
     return (
         <div className="table-scroll">
             <table className="data-table">
@@ -537,13 +578,21 @@ function BreakdownTable({
                         <th className="column-right">{t('stReturned')}</th>
                         <th className="column-right">{t('stRevenue')}</th>
                         <th className="column-right">{t('stProfit')}</th>
+                        {withAds ? (
+                            <>
+                                <th className="column-right">{t('stSpend')}</th>
+                                <th className="column-right">{t('stCostDeliveredShort')}</th>
+                                <th className="column-right">{t('stRoas')}</th>
+                                <th className="column-right">{t('stNetProfit')}</th>
+                            </>
+                        ) : null}
                     </tr>
                 </thead>
                 <tbody>
                     {rows.map((row) => (
                         <tr key={row.key}>
                             <td className="table-price">
-                                {tab === 'byProduct' && onPickProduct ? (
+                                {tab === 'byProduct' && onPickProduct && row.key !== 'UNLINKED' ? (
                                     <button
                                         type="button"
                                         className="stats-link"
@@ -566,6 +615,16 @@ function BreakdownTable({
                             <td className={row.grossProfit < 0 ? 'text-right table-price negative' : 'text-right table-price'}>
                                 {format.money(row.grossProfit)}
                             </td>
+                            {withAds && row.ads ? (
+                                <>
+                                    <td className="text-right">{format.money(row.ads.adSpend)}</td>
+                                    <td className="text-right">{format.money(row.ads.costPerDelivered)}</td>
+                                    <td className="text-right">{format.roas(row.ads.roas)}</td>
+                                    <td className={row.ads.netProfit < 0 ? 'text-right table-price negative' : 'text-right table-price'}>
+                                        {format.money(row.ads.netProfit)}
+                                    </td>
+                                </>
+                            ) : null}
                         </tr>
                     ))}
                 </tbody>

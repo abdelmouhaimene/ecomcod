@@ -180,6 +180,49 @@ describe('computeStatistics', () => {
         expect(filtered.daily.reduce((sum, day) => sum + day.placed, 0)).toBe(2);
     });
 
+    it('puts ad spend against delivered orders', () => {
+        const orders = [
+            order('a', 'DELIVERED'),
+            order('b', 'DELIVERED'),
+            order('c', 'RETURNED'),
+            order('d', 'CANCELLED'),
+        ];
+        const report = computeStatistics(
+            input(orders, {
+                spend: {
+                    byDay: new Map([['2026-12-01', 2000], ['2026-12-02', 1000]]),
+                    byProduct: new Map([['p1', 2500], ['p9', 100]]),
+                    unlinked: 400,
+                    unconverted: [{ currency: 'EUR', amount: 5 }],
+                    productNames: new Map([['p9', 'Lamp']]),
+                },
+            }),
+        );
+        const s = report.summary;
+        // Gross profit: 7000 − 2400 cost − 1000 delivery − 500 return fee.
+        expect(s.grossProfit).toBe(3100);
+        expect(s).toMatchObject({
+            adSpend: 3000,
+            netProfit: 100,
+            costPerOrder: 750,
+            costPerConfirmed: 1000,
+            costPerDelivered: 1500,
+            breakEvenCostPerDelivered: 1550,
+            netProfitPerDelivered: 50,
+            unlinkedSpend: 400,
+            unconvertedSpend: [{ currency: 'EUR', amount: 5 }],
+        });
+        expect(s.roas).toBeCloseTo(7000 / 3000);
+        expect(report.daily.map((day) => day.adSpend)).toEqual([2000, 1000]);
+
+        const watch = report.byProduct.find((row) => row.key === 'p1')!;
+        expect(watch.ads).toMatchObject({ adSpend: 2500, costPerDelivered: 1250, netProfit: 600 });
+        // Products that spent without orders, and unlinked campaigns, still show their spend.
+        expect(report.byProduct.find((row) => row.key === 'p9')).toMatchObject({ label: 'Lamp', placed: 0, ads: { adSpend: 100 } });
+        expect(report.byProduct.find((row) => row.key === 'UNLINKED')?.ads?.adSpend).toBe(400);
+        expect(report.byWilaya[0].ads).toBeNull();
+    });
+
     it('flags delivered orders without a stock cost', () => {
         const report = computeStatistics(input([order('z', 'DELIVERED')], { costs: [] }));
         expect(report.summary.missingCostCount).toBe(1);
