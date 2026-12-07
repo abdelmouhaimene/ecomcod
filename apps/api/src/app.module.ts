@@ -25,6 +25,7 @@ import { StoreModule } from './store/store.module.js';
 import { ShippingModule } from './shipping/shipping.module.js';
 import { TrackingModule } from './tracking/tracking.module.js';
 import { StatisticsModule } from './statistics/statistics.module.js';
+import { AdsModule } from './ads/ads.module.js';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { StatisticsModule } from './statistics/statistics.module.js';
     ShippingModule,
     TrackingModule,
     StatisticsModule,
+    AdsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: RateLimitGuard }],

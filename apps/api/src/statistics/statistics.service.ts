@@ -5,6 +5,7 @@ import type { Repository, SelectQueryBuilder } from 'typeorm';
 import { OrderEvent } from '../orders/entities/order-event.entity.js';
 import { OrderItem } from '../orders/entities/order-item.entity.js';
 import { Order } from '../orders/entities/order.entity.js';
+import { AdsService } from '../ads/ads.service.js';
 import { StockMovement } from '../stock/entities/stock-movement.entity.js';
 import { computeStatistics, type StatsAgentEvent, type StatsOrder } from './statistics-calculator.js';
 
@@ -37,6 +38,7 @@ export class StatisticsService {
         @InjectRepository(OrderItem) private readonly items: Repository<OrderItem>,
         @InjectRepository(StockMovement) private readonly movements: Repository<StockMovement>,
         @InjectRepository(OrderEvent) private readonly events: Repository<OrderEvent>,
+        private readonly ads: AdsService,
     ) { }
 
     async report(from: string, to: string, productId?: string): Promise<StatisticsReport> {
@@ -52,7 +54,7 @@ export class StatisticsService {
                     { productId },
                 );
 
-        const [orderRows, itemRows, costRows, eventRows, posRow] = await Promise.all([
+        const [orderRows, itemRows, costRows, eventRows, posRow, spend] = await Promise.all([
             inPeriod(this.orders.createQueryBuilder('o'))
                 .select([
                     'o.id',
@@ -109,6 +111,7 @@ export class StatisticsService {
                       .select('COUNT(*)', 'orders')
                       .addSelect('COALESCE(SUM(o.total), 0)', 'revenue')
                       .getRawOne<{ orders: string; revenue: string }>(),
+            this.ads.periodSpend(from, to, productId),
         ]);
 
         const orders: StatsOrder[] = orderRows.map((order) => ({
@@ -151,6 +154,7 @@ export class StatisticsService {
             events,
             pos: { orders: num(posRow?.orders ?? null), revenue: num(posRow?.revenue ?? null) },
             productId,
+            spend,
         });
     }
 }

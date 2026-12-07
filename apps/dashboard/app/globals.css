@@ -2780,3 +2780,63 @@ textarea.field-input {
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
+
+/* Ad spend */
+.ads-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-block-end: 16px;
+}
+
+.ads-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-block-end: 20px;
+}
+
+.ads-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 16px;
+}
+
+.ads-sub {
+    display: block;
+    margin-block-start: 2px;
+    color: var(--muted);
+    font-size: 0.66rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.ads-sub.negative {
+    color: var(--danger);
+}
+
+.ads-inline-select {
+    min-inline-size: 170px;
+    padding: 6px 8px;
+}
+
+.ads-inline-select.missing {
+    border-color: var(--danger-border);
+    color: var(--danger);
+}
+
+.stats-ledger .stats-ledger-sub dt,
+.stats-ledger .stats-ledger-sub dd {
+    color: var(--text-strong);
+    font-weight: 600;
+}
+
+.field-hint.negative {
+    color: var(--danger);
+}
+
+.stats-ledger dt::first-letter {
+    text-transform: uppercase;
+}

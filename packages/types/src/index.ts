@@ -18,3 +18,4 @@ export * from './policy/policyType.js';
 export * from './shipping/shippingType.js';
 export * from './tracking/trackingType.js';
 export * from './statistics/statisticsType.js';
+export * from './ads/adsType.js';

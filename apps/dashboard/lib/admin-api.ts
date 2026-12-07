@@ -6,6 +6,17 @@ import {
   type AdminOrder,
   type AdminTrackingEventList,
   type StatisticsQuery,
+  type AdAccountPayload,
+  type AdAccountSummary,
+  type AdCampaignPayload,
+  type AdCampaignSummary,
+  type AdImportPayload,
+  type AdImportResult,
+  type AdSpendEntry,
+  type AdSpendListQuery,
+  type AdSpendPayload,
+  type AdTopUpPayload,
+  type AdTopUpSummary,
   type StatisticsReport,
   type AdminTrackingEventQuery,
   type AdminTrackingPixel,
@@ -183,6 +194,38 @@ const orderPath = (id: string, action = '') =>
   `/v1/admin/orders/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
 
 export const adminApi = {
+  // Ad spend: managers and the system admin.
+  listAdAccounts: () => adminFetch<AdAccountSummary[]>('/v1/admin/ads/accounts'),
+  createAdAccount: (payload: AdAccountPayload) =>
+    adminFetch<AdAccountSummary>('/v1/admin/ads/accounts', { method: 'POST', body: payload }),
+  updateAdAccount: (id: string, payload: AdAccountPayload) =>
+    adminFetch<AdAccountSummary>(`/v1/admin/ads/accounts/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  removeAdAccount: (id: string) =>
+    adminFetch<void>(`/v1/admin/ads/accounts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  listAdTopUps: () => adminFetch<AdTopUpSummary[]>('/v1/admin/ads/topups'),
+  addAdTopUp: (payload: AdTopUpPayload) =>
+    adminFetch<AdTopUpSummary>('/v1/admin/ads/topups', { method: 'POST', body: payload }),
+  removeAdTopUp: (id: string) =>
+    adminFetch<void>(`/v1/admin/ads/topups/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  listAdCampaigns: () => adminFetch<AdCampaignSummary[]>('/v1/admin/ads/campaigns'),
+  createAdCampaign: (payload: AdCampaignPayload) =>
+    adminFetch<AdCampaignSummary>('/v1/admin/ads/campaigns', { method: 'POST', body: payload }),
+  updateAdCampaign: (id: string, payload: AdCampaignPayload) =>
+    adminFetch<AdCampaignSummary>(`/v1/admin/ads/campaigns/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  removeAdCampaign: (id: string) =>
+    adminFetch<void>(`/v1/admin/ads/campaigns/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  listAdSpend: (query: AdSpendListQuery) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value) params.set(key, String(value));
+    return adminFetch<AdSpendEntry[]>(`/v1/admin/ads/spend?${params.toString()}`);
+  },
+  setAdSpend: (payload: AdSpendPayload) =>
+    adminFetch<{ days: number }>('/v1/admin/ads/spend', { method: 'POST', body: payload }),
+  removeAdSpend: (id: string) =>
+    adminFetch<void>(`/v1/admin/ads/spend/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  importAdSpend: (payload: AdImportPayload) =>
+    adminFetch<AdImportResult>('/v1/admin/ads/import', { method: 'POST', body: payload }),
+
   // Statistics: managers and the system admin.
   statistics: (query: StatisticsQuery) =>
     adminFetch<StatisticsReport>(

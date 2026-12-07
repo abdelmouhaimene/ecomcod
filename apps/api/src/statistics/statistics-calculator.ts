@@ -1,5 +1,6 @@
 import type {
     OrderStatus,
+    StatisticsAds,
     StatisticsAgentRow,
     StatisticsBreakdownRow,
     StatisticsDay,
@@ -64,6 +65,34 @@ export interface StatsInput {
     pos: { orders: number; revenue: number };
     /** Only orders with this product, and only its part of their money. */
     productId?: string;
+    /** Ad spend of the period in DZD (already limited to the product's campaigns when filtered). */
+    spend?: StatsSpend;
+}
+
+export interface StatsSpend {
+    byDay: Map<string, number>;
+    byProduct: Map<string, number>;
+    unlinked: number;
+    unconverted: { currency: string; amount: number }[];
+    /** Names of products that spent, for those with no order in the period. */
+    productNames?: Map<string, string>;
+}
+
+/** Spend against what it brought. */
+export function adFigures(
+    spend: number,
+    row: Pick<StatisticsFunnel, 'placed' | 'confirmed' | 'delivered'> & Pick<StatisticsMoney, 'revenue' | 'grossProfit'>,
+): StatisticsAds {
+    const adSpend = money(spend);
+    const per = (count: number): number | null => (count > 0 && adSpend > 0 ? money(adSpend / count) : null);
+    return {
+        adSpend,
+        netProfit: money(row.grossProfit - adSpend),
+        costPerOrder: per(row.placed),
+        costPerConfirmed: per(row.confirmed),
+        costPerDelivered: per(row.delivered),
+        roas: adSpend > 0 ? row.revenue / adSpend : null,
+    };
 }
 
 const CONFIRMED_STATUSES: readonly OrderStatus[] = ['CONFIRMED', 'SHIPPED', 'DELIVERED', 'RETURNED', 'COMPLETED'];
@@ -172,7 +201,7 @@ class Breakdown {
     /** Most orders first. */
     rows(): StatisticsBreakdownRow[] {
         return [...this.buckets.entries()]
-            .map(([key, { label, bucket }]) => ({ key, label, ...bucket.finish() }))
+            .map(([key, { label, bucket }]) => ({ key, label, ...bucket.finish(), ads: null }))
             .sort((a, b) => b.placed - a.placed || a.label.localeCompare(b.label));
     }
 }
@@ -289,8 +318,12 @@ export function computeStatistics(input: StatsInput): StatisticsReport {
     }
 
     const totals = total.finish();
+    const spend = input.spend ?? { byDay: new Map<string, number>(), byProduct: new Map<string, number>(), unlinked: 0, unconverted: [] };
+    const totalSpend = [...spend.byDay.values()].reduce((sum, value) => sum + value, 0);
+    const ads = adFigures(totalSpend, totals);
     const summary: StatisticsSummary = {
         ...totals,
+        ...ads,
         marginRate: totals.revenue > 0 ? totals.grossProfit / totals.revenue : null,
         profitPerDelivered: totals.delivered > 0 ? money(totals.grossProfit / totals.delivered) : null,
         averageOrderValue: totals.delivered > 0 ? money(totals.revenue / totals.delivered) : null,
@@ -300,6 +333,10 @@ export function computeStatistics(input: StatsInput): StatisticsReport {
         averageHoursToConfirm: average(hoursToConfirm),
         missingFeeCount,
         missingCostCount,
+        breakEvenCostPerDelivered: totals.delivered > 0 ? money(totals.grossProfit / totals.delivered) : null,
+        netProfitPerDelivered: totals.delivered > 0 ? money(ads.netProfit / totals.delivered) : null,
+        unlinkedSpend: money(spend.unlinked),
+        unconvertedSpend: spend.unconverted,
     };
 
     const daily: StatisticsDay[] = [...days.entries()].map(([date, bucket]) => {
@@ -312,8 +349,18 @@ export function computeStatistics(input: StatsInput): StatisticsReport {
             returned: row.returned,
             revenue: row.revenue,
             grossProfit: row.grossProfit,
+            adSpend: money(spend.byDay.get(date) ?? 0),
         };
     });
+
+    // Spend is known per campaign, and campaigns per product: only product rows carry it.
+    const byProductRows: StatisticsBreakdownRow[] = products.rows().map((row) => ({ ...row, ads: adFigures(spend.byProduct.get(row.key) ?? 0, row) }));
+    for (const [productId, amount] of spend.byProduct) {
+        if (amount > 0 && !byProductRows.some((row) => row.key === productId)) {
+            byProductRows.push(spendOnlyRow(productId, spend.productNames?.get(productId) ?? '', amount));
+        }
+    }
+    if (!input.productId && spend.unlinked > 0) byProductRows.push(spendOnlyRow(UNLINKED_KEY, '', spend.unlinked));
 
     const cancelReasons: StatisticsReason[] = [...reasons.entries()]
         .map(([reason, count]) => ({ reason, count }))
@@ -326,7 +373,7 @@ export function computeStatistics(input: StatsInput): StatisticsReport {
         productId: input.productId ?? null,
         summary,
         daily,
-        byProduct: products.rows(),
+        byProduct: byProductRows,
         byWilaya: wilayas.rows(),
         byDeliveryType: deliveryTypes.rows(),
         byCarrier: carriers.rows(),
@@ -334,6 +381,15 @@ export function computeStatistics(input: StatsInput): StatisticsReport {
         cancelReasons,
         pos: { orders: input.pos.orders, revenue: money(input.pos.revenue) },
     };
+}
+
+/** Product row key for spend of campaigns linked to no product. */
+export const UNLINKED_KEY = 'UNLINKED';
+
+/** A product (or the unlinked campaigns) that spent without any order in the period. */
+function spendOnlyRow(key: string, label: string, amount: number): StatisticsBreakdownRow {
+    const empty = new Bucket().finish();
+    return { key, label, ...empty, ads: adFigures(amount, empty) };
 }
 
 function agentRows(orders: StatsOrder[], events: StatsAgentEvent[]): StatisticsAgentRow[] {
