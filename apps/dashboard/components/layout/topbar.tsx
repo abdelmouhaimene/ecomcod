@@ -20,6 +20,7 @@ function titleForPath(pathname: string): TranslationKey {
     if (pathname === '/shipping') return 'navShipping';
     if (pathname === '/tracking') return 'navTracking';
     if (pathname === '/orders') return 'navOrders';
+    if (pathname === '/statistics') return 'navStatistics';
     return 'navOverview';
 }
 

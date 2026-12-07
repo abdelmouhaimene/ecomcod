@@ -5,6 +5,8 @@ import {
   type ApiErrorResponse,
   type AdminOrder,
   type AdminTrackingEventList,
+  type StatisticsQuery,
+  type StatisticsReport,
   type AdminTrackingEventQuery,
   type AdminTrackingPixel,
   type TrackingEventName,
@@ -181,6 +183,16 @@ const orderPath = (id: string, action = '') =>
   `/v1/admin/orders/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
 
 export const adminApi = {
+  // Statistics: managers and the system admin.
+  statistics: (query: StatisticsQuery) =>
+    adminFetch<StatisticsReport>(
+      `/v1/admin/statistics?${new URLSearchParams({
+        from: query.from,
+        to: query.to,
+        ...(query.productId ? { productId: query.productId } : {}),
+      }).toString()}`,
+    ),
+
   // Orders: every admin role (confirmation agents included) can follow and update them.
   listOrders: (query: AdminOrderListQuery = {}) => {
     const params = new URLSearchParams(

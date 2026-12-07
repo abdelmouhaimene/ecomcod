@@ -14,6 +14,8 @@ interface NavItem {
     labelKey: TranslationKey;
     icon: ReactNode;
     systemOnly?: boolean;
+    /** Managers and the system admin. */
+    managerOnly?: boolean;
 }
 
 const navItems: NavItem[] = [
@@ -33,6 +35,17 @@ const navItems: NavItem[] = [
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M6 4h12l1 4H5zM5 8h14v11.5H5z" />
                 <path d="M9 12h6M9 15.5h4" />
+            </svg>
+        ),
+    },
+    {
+        href: '/statistics',
+        labelKey: 'navStatistics',
+        managerOnly: true,
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 20h16" />
+                <path d="M6.5 16.5v-5M11 16.5V7M15.5 16.5v-7M20 16.5V4.5" />
             </svg>
         ),
     },
@@ -219,8 +232,10 @@ export function Sidebar(): React.JSX.Element {
         }
     };
 
+    const isManager = admin?.role === AdminRole.SYSTEM || admin?.role === AdminRole.MANAGER;
     const visibleItems = navItems.filter(
-        (item) => !item.systemOnly || admin?.role === AdminRole.SYSTEM,
+        (item) =>
+            (!item.systemOnly || admin?.role === AdminRole.SYSTEM) && (!item.managerOnly || isManager),
     );
 
     return (
