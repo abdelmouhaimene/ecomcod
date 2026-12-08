@@ -19,3 +19,4 @@ export * from './shipping/shippingType.js';
 export * from './tracking/trackingType.js';
 export * from './statistics/statisticsType.js';
 export * from './ads/adsType.js';
+export * from './landing/landingType.js';

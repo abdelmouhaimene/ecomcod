@@ -12,8 +12,20 @@ import {
 } from '@repo/types';
 import { AdminApiError, adminApi, resolveMediaUrl } from '../../lib/admin-api';
 import { GalleryManager } from '../gallery/gallery-manager';
+import { LandingPageManager } from '../landing/landing-page-manager';
 import { useAuth } from '../providers/auth-provider';
 import { useDashboard } from '../providers/dashboard-provider';
+import type { TranslationKey } from '../../lib/i18n';
+
+type StoreTab = 'details' | 'gallery' | 'landing';
+
+const STORE_TABS: readonly StoreTab[] = ['details', 'gallery', 'landing'];
+
+const STORE_TAB_LABELS: Record<StoreTab, TranslationKey> = {
+    details: 'storeTabDetails',
+    gallery: 'storeTabGallery',
+    landing: 'storeTabLanding',
+};
 
 const SOCIAL_LABELS: Record<SocialPlatform, string> = {
     tiktok: 'TikTok',
@@ -96,7 +108,7 @@ export function StoreManager(): React.JSX.Element {
     const [notice, setNotice] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [uploadingLogo, setUploadingLogo] = useState(false);
-    const [tab, setTab] = useState<'details' | 'gallery'>('details');
+    const [tab, setTab] = useState<StoreTab>('details');
 
     const videoPreviewUrl = form ? toYouTubeEmbedUrl(form.homeVideoUrl) : '';
 
@@ -243,7 +255,7 @@ export function StoreManager(): React.JSX.Element {
             </header>
 
             <div className="page-tabs" role="tablist" aria-label={t('storeTitle')}>
-                {(['details', 'gallery'] as const).map((value) => (
+                {STORE_TABS.map((value) => (
                     <button
                         key={value}
                         type="button"
@@ -254,7 +266,7 @@ export function StoreManager(): React.JSX.Element {
                         className={tab === value ? 'page-tab active' : 'page-tab'}
                         onClick={() => setTab(value)}
                     >
-                        {value === 'details' ? t('storeTabDetails') : t('storeTabGallery')}
+                        {t(STORE_TAB_LABELS[value])}
                     </button>
                 ))}
             </div>
@@ -267,6 +279,15 @@ export function StoreManager(): React.JSX.Element {
                     aria-labelledby="store-tab-gallery"
                 >
                     <GalleryManager embedded />
+                </div>
+            ) : tab === 'landing' ? (
+                <div
+                    className="store-panel"
+                    role="tabpanel"
+                    id="store-panel-landing"
+                    aria-labelledby="store-tab-landing"
+                >
+                    <LandingPageManager />
                 </div>
             ) : (
                 <div

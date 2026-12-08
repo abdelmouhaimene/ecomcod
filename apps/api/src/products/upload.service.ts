@@ -29,6 +29,8 @@ const UPLOAD_PROFILES: Record<UploadImageKind, UploadProfile> = {
   product: { maxDimension: 1600, quality: 82 },
   client: { maxDimension: 512, quality: 82 },
   gallery: { maxDimension: 1920, quality: 82 },
+  // Tall marketing images: keep enough height for full-width phone screens.
+  landing: { maxDimension: 2400, quality: 85 },
   'category-icon': { maxDimension: 256, quality: 82 },
   logo: { maxDimension: null, quality: 92 },
 };

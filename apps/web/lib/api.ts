@@ -3,6 +3,7 @@ import type {
   ApiErrorResponse,
   CreateCommentPayload,
   GalleryState,
+  PublicLandingPage,
   OrderPayload,
   PublicFaqItem,
   PublicPolicyArticle,
@@ -140,6 +141,9 @@ export const catalogApi = {
   listActivePolicies: () => apiFetch<PublicPolicyArticle[]>('/v1/policy'),
   getGallery: () => apiFetch<GalleryState>('/v1/gallery'),
   getStore: () => apiFetch<PublicStoreInfo>('/v1/store'),
+  /** Published landing page at `storeURL/<slug>`; 404 when unknown or hidden. */
+  getLandingPage: (slug: string) =>
+    apiFetch<PublicLandingPage>(`/v1/landing-pages/${encodeURIComponent(slug)}`),
   createComment: (payload: CreateCommentPayload) =>
     apiFetch<PublicComment>('/v1/comments', { method: 'POST', body: payload }),
   listFamilies: () => apiFetch<PublicFamily[]>('/v1/families'),

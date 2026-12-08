@@ -3409,3 +3409,95 @@ textarea.field-input {
         flex: 0 0 auto;
     }
 }
+
+/* Landing pages (Store management tab) */
+.landing-slug-input {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.landing-slug-prefix {
+    flex: 0 1 auto;
+    max-inline-size: 50%;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 0.78rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.landing-slug-input .field-input {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+}
+
+.landing-image-strip {
+    display: flex;
+    gap: 10px;
+    margin: 4px 0 0;
+    padding: 4px 0 8px;
+    overflow-x: auto;
+    list-style: none;
+}
+
+.landing-image-item {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 6px;
+    inline-size: 132px;
+}
+
+.landing-image-item img {
+    inline-size: 100%;
+    block-size: 168px;
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    background: var(--surface-input);
+    object-fit: cover;
+}
+
+.landing-image-index {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-start: 6px;
+    min-inline-size: 22px;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.6);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.landing-image-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+}
+
+.landing-image-actions .button {
+    flex: 1 1 0;
+    padding-inline: 0;
+}
+
+.landing-image-add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-block-start: 8px;
+}
+
+.landing-image-add .field-input {
+    flex: 1 1 220px;
+    min-inline-size: 0;
+}
+
+.landing-image-count {
+    margin-inline-start: 6px;
+    font-size: 0.75rem;
+}
