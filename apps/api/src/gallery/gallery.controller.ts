@@ -10,18 +10,16 @@ import {
     Put,
     UseGuards,
 } from '@nestjs/common';
-import {
-    AdminRole,
-    type PublicGalleryPhoto,
-} from '@repo/types';
+import { MANAGER_ROLES, type PublicGalleryPhoto } from '@repo/types';
 import { Roles } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
 import { GalleryPhotoDto, GalleryStatusDto } from './dto/gallery.dto.js';
 import { GalleryService, type GalleryStateWithDates } from './gallery.service.js';
 
-/** Any active admin can read gallery state; system/manager may change it. */
+/** Store management: system and manager only. */
 @Controller({ path: 'admin/gallery', version: '1' })
 @UseGuards(AdminGuard)
+@Roles(...MANAGER_ROLES)
 export class GalleryController {
     constructor(private readonly gallery: GalleryService) { }
 
@@ -31,19 +29,19 @@ export class GalleryController {
     }
 
     @Put('status')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     setActive(@Body() dto: GalleryStatusDto): Promise<GalleryStateWithDates> {
         return this.gallery.setActive(dto.isActive);
     }
 
     @Post('photos')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     createPhoto(@Body() dto: GalleryPhotoDto): Promise<PublicGalleryPhoto<Date>> {
         return this.gallery.createPhoto(dto);
     }
 
     @Delete('photos/:id')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     @HttpCode(204)
     async removePhoto(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         await this.gallery.removePhoto(id);

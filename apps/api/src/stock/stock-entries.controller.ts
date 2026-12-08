@@ -10,7 +10,7 @@ import {
     Query,
     UseGuards,
 } from '@nestjs/common';
-import { AdminRole, type PublicStockEntry } from '@repo/types';
+import { AdminRole, STOCK_ROLES, type PublicStockEntry } from '@repo/types';
 import { CurrentAdmin } from '../admins/decorators/current-admin.decorator.js';
 import { Roles } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
@@ -21,9 +21,10 @@ import {
     type PublicStockEntryWithDates,
 } from './stock-entries.service.js';
 
-/** Any active admin can read entries; creation is manager+, deletion is system-only. */
+/** Stock keepers and managers read and create entries; deletion is system-only. */
 @Controller({ path: 'admin/stock-entries', version: '1' })
 @UseGuards(AdminGuard)
+@Roles(...STOCK_ROLES)
 export class StockEntriesController {
     constructor(private readonly entries: StockEntriesService) { }
 
@@ -38,7 +39,7 @@ export class StockEntriesController {
     }
 
     @Post()
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...STOCK_ROLES)
     create(
         @Body() dto: StockEntryDto,
         @CurrentAdmin() admin: Admin,

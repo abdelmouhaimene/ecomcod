@@ -4,7 +4,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import {
-    AdminRole,
     SIZE_TEXT_VALUES,
     VARIANT_TYPES,
     type ProductPayload,
@@ -15,6 +14,7 @@ import {
     type VariantType,
 } from '@repo/types';
 import { AdminApiError, adminApi, resolveMediaUrl } from '../../lib/admin-api';
+import { canManageStock } from '../../lib/access';
 import type { TranslationKey } from '../../lib/i18n';
 import { useAuth } from '../providers/auth-provider';
 import { useDashboard } from '../providers/dashboard-provider';
@@ -442,8 +442,7 @@ function VariantRow({
 export function ProductManager(): React.JSX.Element {
     const { admin } = useAuth();
     const { locale, t } = useDashboard();
-    const canManage =
-        admin?.role === AdminRole.SYSTEM || admin?.role === AdminRole.MANAGER;
+    const canManage = canManageStock(admin?.role);
 
     const [products, setProducts] = useState<PublicProduct[]>([]);
     const [categories, setCategories] = useState<PublicCategory[]>([]);

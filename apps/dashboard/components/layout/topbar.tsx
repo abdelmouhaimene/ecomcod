@@ -6,30 +6,43 @@ import { useDashboard } from '../providers/dashboard-provider';
 import { PreferenceControls } from './preference-controls';
 import type { TranslationKey } from '../../lib/i18n';
 
+const PAGE_TITLES: Record<string, TranslationKey> = {
+    '/orders': 'navOrders',
+    '/clients': 'navClients',
+    '/products': 'navProducts',
+    '/categories': 'navCategories',
+    '/families': 'navFamilies',
+    '/stock': 'navStock',
+    '/suppliers': 'navSuppliers',
+    '/store': 'navStore',
+    '/offers': 'navOffers',
+    '/comments': 'navComments',
+    '/faq': 'navFaq',
+    '/policy': 'navPolicy',
+    '/statistics': 'navStatistics',
+    '/ads': 'navAds',
+    '/shipping': 'navShipping',
+    '/tracking': 'navTracking',
+    '/pos': 'navPos',
+    '/admins': 'navAdmins',
+    '/profile': 'navProfile',
+};
+
 function titleForPath(pathname: string): TranslationKey {
-    if (pathname === '/clients') return 'navClients';
-    if (pathname === '/products') return 'navProducts';
-    if (pathname === '/categories') return 'navCategories';
-    if (pathname === '/families') return 'navFamilies';
-    if (pathname === '/offers') return 'navOffers';
-    if (pathname === '/pos') return 'navPos';
-    if (pathname === '/stock') return 'navStock';
-    if (pathname === '/admins') return 'navAdmins';
-    if (pathname === '/suppliers') return 'navSuppliers';
-    if (pathname === '/profile') return 'navProfile';
-    if (pathname === '/shipping') return 'navShipping';
-    if (pathname === '/tracking') return 'navTracking';
-    if (pathname === '/orders') return 'navOrders';
-    if (pathname === '/statistics') return 'navStatistics';
-    if (pathname === '/ads') return 'navAds';
-    return 'navOverview';
+    return PAGE_TITLES[pathname] ?? 'navOverview';
 }
 
 function initials(username: string): string {
     return username.slice(0, 2).toUpperCase();
 }
 
-export function Topbar(): React.JSX.Element {
+interface TopbarProps {
+    /** Phones only: opens the sidebar drawer. */
+    onOpenMenu?: () => void;
+    menuOpen?: boolean;
+}
+
+export function Topbar({ onOpenMenu, menuOpen = false }: TopbarProps): React.JSX.Element {
     const { admin } = useAuth();
     const { t } = useDashboard();
     const pathname = usePathname();
@@ -37,6 +50,19 @@ export function Topbar(): React.JSX.Element {
 
     return (
         <header className="topbar">
+            {onOpenMenu ? (
+                <button
+                    type="button"
+                    className="topbar-menu-button"
+                    onClick={onOpenMenu}
+                    aria-label={t('openMenu')}
+                    aria-expanded={menuOpen}
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h16M4 12h16M4 17h16" />
+                    </svg>
+                </button>
+            ) : null}
             <div className="topbar-heading">
                 <span className="topbar-eyebrow">{t('appName')}</span>
                 <span className="topbar-separator" aria-hidden="true">/</span>

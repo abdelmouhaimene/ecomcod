@@ -111,7 +111,7 @@ export class AdminsService {
     return admin;
   }
 
-  /** System admin only: creates a manager or an agent. */
+  /** System admin only: creates a manager, an agent or a stock keeper. */
   async create(dto: CreateAdminPayload): Promise<PublicAdmin> {
     if (dto.role === AdminRole.SYSTEM) {
       throw new BadRequestException('The system admin already exists and cannot be created.');

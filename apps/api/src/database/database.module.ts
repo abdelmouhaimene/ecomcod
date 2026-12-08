@@ -22,6 +22,7 @@ import { OrderLifecycle1795750000000 } from './migrations/1795750000000-OrderLif
 import { CreateTracking1795760000000 } from './migrations/1795760000000-CreateTracking.js';
 import { CommentApproval1795770000000 } from './migrations/1795770000000-CommentApproval.js';
 import { CreateAdSpend1795780000000 } from './migrations/1795780000000-CreateAdSpend.js';
+import { AddStockAdminRole1795790000000 } from './migrations/1795790000000-AddStockAdminRole.js';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { CreateAdSpend1795780000000 } from './migrations/1795780000000-CreateAdS
           CreateTracking1795760000000,
           CommentApproval1795770000000,
           CreateAdSpend1795780000000,
+          AddStockAdminRole1795790000000,
         ];
 
         return {

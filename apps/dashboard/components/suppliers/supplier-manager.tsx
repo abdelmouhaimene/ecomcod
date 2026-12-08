@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AdminRole, type PublicSupplier, type SupplierPayload } from '@repo/types';
+import { type PublicSupplier, type SupplierPayload } from '@repo/types';
 import { AdminApiError, adminApi } from '../../lib/admin-api';
+import { canManageStock } from '../../lib/access';
 import { useAuth } from '../providers/auth-provider';
 import { useDashboard } from '../providers/dashboard-provider';
 
@@ -47,8 +48,7 @@ function truncate(value: string, maxLength = 60): string {
 export function SupplierManager(): React.JSX.Element {
     const { admin } = useAuth();
     const { locale, t } = useDashboard();
-    const canManage =
-        admin?.role === AdminRole.SYSTEM || admin?.role === AdminRole.MANAGER;
+    const canManage = canManageStock(admin?.role);
 
     const [suppliers, setSuppliers] = useState<PublicSupplier[]>([]);
     const [loading, setLoading] = useState(true);

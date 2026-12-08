@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AdminRole } from '@repo/types';
+import { AdminRole, STOCK_ROLES } from '@repo/types';
 import { ADMIN_ROLES_KEY } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
 import { CategoriesController } from './categories.controller.js';
@@ -47,19 +47,11 @@ describe('CategoriesController', () => {
     expect(service.remove).toHaveBeenCalledWith(category.id);
   });
 
-  it('restricts writes to system and manager', () => {
-    expect(Reflect.getMetadata(ADMIN_ROLES_KEY, controller.create)).toEqual([
-      AdminRole.SYSTEM,
-      AdminRole.MANAGER,
-    ]);
-    expect(Reflect.getMetadata(ADMIN_ROLES_KEY, controller.update)).toEqual([
-      AdminRole.SYSTEM,
-      AdminRole.MANAGER,
-    ]);
-    expect(Reflect.getMetadata(ADMIN_ROLES_KEY, controller.remove)).toEqual([
-      AdminRole.SYSTEM,
-      AdminRole.MANAGER,
-    ]);
-    expect(Reflect.getMetadata(ADMIN_ROLES_KEY, controller.findAll)).toBeUndefined();
+  it('limits reads and writes to the stock management roles', () => {
+    for (const handler of [controller.create, controller.update, controller.remove]) {
+      expect(Reflect.getMetadata(ADMIN_ROLES_KEY, handler)).toEqual(STOCK_ROLES);
+    }
+    expect(Reflect.getMetadata(ADMIN_ROLES_KEY, CategoriesController)).toEqual(STOCK_ROLES);
+    expect(STOCK_ROLES).not.toContain(AdminRole.AGENT);
   });
 });

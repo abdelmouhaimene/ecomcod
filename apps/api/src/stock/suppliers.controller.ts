@@ -10,15 +10,16 @@ import {
     Put,
     UseGuards,
 } from '@nestjs/common';
-import { AdminRole, type PublicSupplier } from '@repo/types';
+import { STOCK_ROLES, type PublicSupplier } from '@repo/types';
 import { Roles } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
 import { SupplierDto } from './dto/stock.dto.js';
 import { SuppliersService, type PublicSupplierWithDates } from './suppliers.service.js';
 
-/** Any active admin can read suppliers; only system/manager can change them. */
+/** Stock management: stock keepers and managers read and change suppliers. */
 @Controller({ path: 'admin/suppliers', version: '1' })
 @UseGuards(AdminGuard)
+@Roles(...STOCK_ROLES)
 export class SuppliersController {
     constructor(private readonly suppliers: SuppliersService) { }
 
@@ -33,13 +34,13 @@ export class SuppliersController {
     }
 
     @Post()
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...STOCK_ROLES)
     create(@Body() dto: SupplierDto): Promise<PublicSupplier<Date>> {
         return this.suppliers.create(dto);
     }
 
     @Put(':id')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...STOCK_ROLES)
     update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: SupplierDto,
@@ -48,7 +49,7 @@ export class SuppliersController {
     }
 
     @Delete(':id')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...STOCK_ROLES)
     @HttpCode(204)
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         await this.suppliers.remove(id);

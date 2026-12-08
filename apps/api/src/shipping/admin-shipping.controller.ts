@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
-    AdminRole,
+    ORDER_ROLES,
+    MANAGER_ROLES,
     type CarrierLocationSummary,
     type CarrierSummary,
     type LocationSyncReport,
@@ -19,10 +20,13 @@ import { ShippingClient } from './shipping.client.js';
  */
 @Controller({ path: 'admin/shipping', version: '1' })
 @UseGuards(AdminGuard)
+@Roles(...MANAGER_ROLES)
 export class AdminShippingController {
     constructor(private readonly shipping: ShippingClient) { }
 
     @Get('geography')
+    // The orders page needs wilayas and communes to edit an address.
+    @Roles(...ORDER_ROLES)
     geography(): Promise<ShippingGeoReference> {
         return this.shipping.get('geography/reference');
     }
@@ -38,28 +42,28 @@ export class AdminShippingController {
     }
 
     @Put('carriers/:code')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     saveCarrier(@Param('code') code: string, @Body() body: Record<string, unknown>): Promise<CarrierSummary> {
         return this.shipping.put(`carriers/${encodeURIComponent(code)}`, body);
     }
 
     @Delete('carriers/:code')
     @HttpCode(204)
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     removeCarrier(@Param('code') code: string): Promise<void> {
         return this.shipping.delete(`carriers/${encodeURIComponent(code)}`);
     }
 
     @Post('carriers/:code/test')
     @HttpCode(200)
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     testCarrier(@Param('code') code: string): Promise<CarrierSummary> {
         return this.shipping.post(`carriers/${encodeURIComponent(code)}/test`);
     }
 
     @Post('carriers/:code/locations/sync')
     @HttpCode(200)
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     sync(@Param('code') code: string): Promise<LocationSyncReport> {
         return this.shipping.post(`carriers/${encodeURIComponent(code)}/locations/sync`);
     }
@@ -79,7 +83,7 @@ export class AdminShippingController {
     }
 
     @Patch('locations/:id')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     setMatch(@Param('id') id: string, @Body() body: Record<string, unknown>): Promise<CarrierLocationSummary> {
         return this.shipping.patch(`locations/${encodeURIComponent(id)}`, body);
     }

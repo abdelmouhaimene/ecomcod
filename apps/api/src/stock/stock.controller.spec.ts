@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AdminRole } from '@repo/types';
+import { AdminRole, STOCK_ROLES } from '@repo/types';
 import { ADMIN_ROLES_KEY } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
 import { StockEntriesController } from './stock-entries.controller.js';
@@ -66,24 +66,18 @@ describe('Stock controllers', () => {
         expect(suppliers.remove).toHaveBeenCalledWith(supplier.id);
     });
 
-    it('restricts entry creation to managers and deletion to the system admin', () => {
-        expect(Reflect.getMetadata(ADMIN_ROLES_KEY, stockController.create)).toEqual([
-            AdminRole.SYSTEM,
-            AdminRole.MANAGER,
-        ]);
+    it('lets stock keepers create entries and keeps deletion to the system admin', () => {
+        expect(Reflect.getMetadata(ADMIN_ROLES_KEY, stockController.create)).toEqual(STOCK_ROLES);
         expect(Reflect.getMetadata(ADMIN_ROLES_KEY, stockController.remove)).toEqual([
             AdminRole.SYSTEM,
         ]);
-        expect(Reflect.getMetadata(ADMIN_ROLES_KEY, stockController.findAll)).toBeUndefined();
+        expect(Reflect.getMetadata(ADMIN_ROLES_KEY, stockController.constructor)).toEqual(STOCK_ROLES);
     });
 
-    it('restricts supplier writes to system and manager', () => {
+    it('limits suppliers to the stock management roles', () => {
         for (const handler of [suppliersController.create, suppliersController.update, suppliersController.remove]) {
-            expect(Reflect.getMetadata(ADMIN_ROLES_KEY, handler)).toEqual([
-                AdminRole.SYSTEM,
-                AdminRole.MANAGER,
-            ]);
+            expect(Reflect.getMetadata(ADMIN_ROLES_KEY, handler)).toEqual(STOCK_ROLES);
         }
-        expect(Reflect.getMetadata(ADMIN_ROLES_KEY, suppliersController.findAll)).toBeUndefined();
+        expect(Reflect.getMetadata(ADMIN_ROLES_KEY, suppliersController.constructor)).toEqual(STOCK_ROLES);
     });
 });

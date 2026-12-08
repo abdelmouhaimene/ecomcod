@@ -1,18 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AdminRole, type PublicAdmin } from '@repo/types';
+import { AdminRole, CREATABLE_ADMIN_ROLES, type PublicAdmin } from '@repo/types';
 import { AdminApiError, adminApi } from '../../lib/admin-api';
 import type { TranslationKey } from '../../lib/i18n';
 import { useAuth } from '../providers/auth-provider';
 import { useDashboard } from '../providers/dashboard-provider';
 
-const CREATABLE_ROLES = [AdminRole.MANAGER, AdminRole.AGENT] as const;
-
 const ROLE_LABELS: Record<AdminRole, TranslationKey> = {
     [AdminRole.SYSTEM]: 'roleSystem',
     [AdminRole.MANAGER]: 'roleManager',
     [AdminRole.AGENT]: 'roleAgent',
+    [AdminRole.STOCK]: 'roleStock',
 };
 
 function apiMessage(caught: unknown, fallback: string): string {
@@ -191,7 +190,7 @@ export function AdminManager(): React.JSX.Element {
                                 value={role}
                                 onChange={(event) => setRole(event.target.value as AdminRole)}
                             >
-                                {CREATABLE_ROLES.map((option) => (
+                                {CREATABLE_ADMIN_ROLES.map((option) => (
                                     <option key={option} value={option}>
                                         {t(ROLE_LABELS[option])}
                                     </option>

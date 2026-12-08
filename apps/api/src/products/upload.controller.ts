@@ -3,6 +3,7 @@ import {
   CallHandler,
   Controller,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   NestInterceptor,
   Post,
@@ -11,10 +12,12 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { AdminRole, type UploadImageResponse } from '@repo/types';
+import { AdminRole, STOCK_ROLES, type UploadImageResponse } from '@repo/types';
 import { FileInterceptor } from '@nestjs/platform-express';
 import multer from 'multer';
 import { catchError, from, switchMap, type Observable } from 'rxjs';
+import { CurrentAdmin } from '../admins/decorators/current-admin.decorator.js';
+import type { Admin } from '../admins/entities/admin.entity.js';
 import { Roles } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
 import { IMAGE_EXTENSIONS, MAX_IMAGE_BYTES, UploadService } from './upload.service.js';
@@ -47,18 +50,25 @@ class ImageUploadInterceptor implements NestInterceptor {
   }
 }
 
+const STOCK_UPLOAD_KINDS = new Set(['', 'product', 'category-icon']);
+
 @Controller({ path: 'admin/uploads', version: '1' })
 @UseGuards(AdminGuard)
-@Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+@Roles(...STOCK_ROLES)
 export class UploadController {
   constructor(private readonly uploads: UploadService) { }
 
   @Post()
   @UseInterceptors(ImageUploadInterceptor)
-  upload(
+  async upload(
     @UploadedFile() file: Express.Multer.File,
     @Query('kind') kind?: string,
+    @CurrentAdmin() admin?: Admin,
   ): Promise<UploadImageResponse> {
+    // Stock keepers only upload catalog images (products and category icons).
+    if (admin?.role === AdminRole.STOCK && !STOCK_UPLOAD_KINDS.has(kind ?? 'product')) {
+      throw new ForbiddenException('Insufficient permissions');
+    }
     return this.uploads.save(file, kind);
   }
 }

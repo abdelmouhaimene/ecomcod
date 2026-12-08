@@ -11,6 +11,7 @@ import {
     type StockEntryFilter,
 } from '@repo/types';
 import { AdminApiError, adminApi } from '../../lib/admin-api';
+import { canManageStock } from '../../lib/access';
 import { useAuth } from '../providers/auth-provider';
 import { useDashboard } from '../providers/dashboard-provider';
 
@@ -99,7 +100,7 @@ function lineTotal(line: LineDraft): number {
 export function StockManager(): React.JSX.Element {
     const { admin } = useAuth();
     const { locale, t } = useDashboard();
-    const canManage = admin?.role === AdminRole.SYSTEM || admin?.role === AdminRole.MANAGER;
+    const canManage = canManageStock(admin?.role);
     const canDelete = admin?.role === AdminRole.SYSTEM;
 
     const [entries, setEntries] = useState<PublicStockEntry[]>([]);

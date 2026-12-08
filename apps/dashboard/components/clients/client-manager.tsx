@@ -14,7 +14,7 @@ function apiMessage(caught: unknown, fallback: string): string {
 
 function matchesSearch(client: PublicUser, query: string): boolean {
     if (!query) return true;
-    return [client.email, client.fullName, client.phoneNumber]
+    return [client.email, client.fullName, client.phoneNumber, client.wilayaName, client.communeName]
         .filter((value): value is string => typeof value === 'string')
         .some((value) => value.toLowerCase().includes(query));
 }
@@ -179,6 +179,8 @@ export function ClientManager(): React.JSX.Element {
                                 <tr>
                                     <th scope="col">{t('clientColumn')}</th>
                                     <th scope="col">{t('phoneNumber')}</th>
+                                    <th scope="col">{t('shipWilaya')}</th>
+                                    <th scope="col">{t('shipCommune')}</th>
                                     <th scope="col">{t('status')}</th>
                                     <th scope="col">{t('verification')}</th>
                                     <th scope="col">{t('createdAt')}</th>
@@ -196,6 +198,21 @@ export function ClientManager(): React.JSX.Element {
                                             ) : null}
                                         </td>
                                         <td className="muted">{client.phoneNumber ?? '—'}</td>
+                                        <td>
+                                            {client.wilayaName ? (
+                                                <>
+                                                    <span className="client-primary">{client.wilayaName}</span>
+                                                    {client.wilayaCode ? (
+                                                        <span className="client-secondary">{client.wilayaCode}</span>
+                                                    ) : null}
+                                                </>
+                                            ) : (
+                                                <span className="muted">—</span>
+                                            )}
+                                        </td>
+                                        <td className={client.communeName ? undefined : 'muted'}>
+                                            {client.communeName ?? '—'}
+                                        </td>
                                         <td>
                                             <span className={client.isActive ? 'badge active' : 'badge inactive'}>
                                                 {client.isActive ? t('active') : t('inactive')}

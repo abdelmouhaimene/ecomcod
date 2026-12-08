@@ -10,7 +10,7 @@ import {
     Put,
     UseGuards,
 } from '@nestjs/common';
-import { AdminRole, type PublicFamily } from '@repo/types';
+import { STOCK_ROLES, type PublicFamily } from '@repo/types';
 import { Roles } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
 import { FamilyDto } from './dto/family.dto.js';
@@ -18,6 +18,7 @@ import { FamiliesService, type PublicFamilyWithDates } from './families.service.
 
 @Controller({ path: 'admin/families', version: '1' })
 @UseGuards(AdminGuard)
+@Roles(...STOCK_ROLES)
 export class FamiliesController {
     constructor(private readonly families: FamiliesService) { }
 
@@ -32,19 +33,19 @@ export class FamiliesController {
     }
 
     @Post()
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...STOCK_ROLES)
     create(@Body() dto: FamilyDto): Promise<PublicFamily<Date>> {
         return this.families.create(dto);
     }
 
     @Put(':id')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...STOCK_ROLES)
     update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: FamilyDto): Promise<PublicFamily<Date>> {
         return this.families.update(id, dto);
     }
 
     @Delete(':id')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...STOCK_ROLES)
     @HttpCode(204)
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         await this.families.remove(id);
