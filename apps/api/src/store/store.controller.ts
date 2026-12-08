@@ -1,13 +1,14 @@
 import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
-import { AdminRole } from '@repo/types';
+import { MANAGER_ROLES } from '@repo/types';
 import { Roles } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
 import { StoreInfoDto } from './dto/store.dto.js';
 import { StoreService, type StoreInfoWithDates } from './store.service.js';
 
-/** Any active admin can read store details; system/manager may edit them. */
+/** Store management: system and manager only. */
 @Controller({ path: 'admin/store', version: '1' })
 @UseGuards(AdminGuard)
+@Roles(...MANAGER_ROLES)
 export class StoreController {
     constructor(private readonly store: StoreService) { }
 
@@ -17,7 +18,7 @@ export class StoreController {
     }
 
     @Put()
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     update(@Body() dto: StoreInfoDto): Promise<StoreInfoWithDates> {
         return this.store.update(dto);
     }

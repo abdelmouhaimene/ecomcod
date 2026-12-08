@@ -12,8 +12,9 @@ import {
     Res,
     UseGuards,
 } from '@nestjs/common';
-import type { AdminOrder, AdminOrderList } from '@repo/types';
+import { ORDER_ROLES, type AdminOrder, type AdminOrderList } from '@repo/types';
 import type { Response } from 'express';
+import { Roles } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard, type RequestWithAdmin } from '../admins/guards/admin.guard.js';
 import {
     AdminOrderListQueryDto,
@@ -36,6 +37,7 @@ function actorOf(request: RequestWithAdmin): OrderActor {
  */
 @Controller({ path: 'admin/orders', version: '1' })
 @UseGuards(AdminGuard)
+@Roles(...ORDER_ROLES)
 export class AdminOrdersController {
     constructor(private readonly lifecycle: OrderLifecycleService) { }
 

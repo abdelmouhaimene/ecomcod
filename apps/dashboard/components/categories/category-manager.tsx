@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { AdminRole, type CategoryPayload, type PublicCategory } from '@repo/types';
+import { type CategoryPayload, type PublicCategory } from '@repo/types';
 import { AdminApiError, adminApi, resolveMediaUrl } from '../../lib/admin-api';
+import { canManageStock } from '../../lib/access';
 import { useAuth } from '../providers/auth-provider';
 import { useDashboard } from '../providers/dashboard-provider';
 
@@ -26,8 +27,7 @@ const emptyForm: CategoryFormState = { name: '', ref: '', icon: null };
 export function CategoryManager(): React.JSX.Element {
     const { admin } = useAuth();
     const { locale, t } = useDashboard();
-    const canManage =
-        admin?.role === AdminRole.SYSTEM || admin?.role === AdminRole.MANAGER;
+    const canManage = canManageStock(admin?.role);
 
     const [categories, setCategories] = useState<PublicCategory[]>([]);
     const [loading, setLoading] = useState(true);

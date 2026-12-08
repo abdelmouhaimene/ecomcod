@@ -10,15 +10,16 @@ import {
     Put,
     UseGuards,
 } from '@nestjs/common';
-import { AdminRole, type PublicFaqItem } from '@repo/types';
+import { MANAGER_ROLES, type PublicFaqItem } from '@repo/types';
 import { Roles } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
 import { FaqDto } from './dto/faq.dto.js';
 import { FaqService, type PublicFaqItemWithDates } from './faq.service.js';
 
-/** Any active admin can read FAQ entries; system/manager may change them. */
+/** Store management: system and manager only. */
 @Controller({ path: 'admin/faq', version: '1' })
 @UseGuards(AdminGuard)
+@Roles(...MANAGER_ROLES)
 export class FaqController {
     constructor(private readonly faq: FaqService) { }
 
@@ -33,13 +34,13 @@ export class FaqController {
     }
 
     @Post()
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     create(@Body() dto: FaqDto): Promise<PublicFaqItem<Date>> {
         return this.faq.create(dto);
     }
 
     @Put(':id')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: FaqDto,
@@ -48,7 +49,7 @@ export class FaqController {
     }
 
     @Delete(':id')
-    @Roles(AdminRole.SYSTEM, AdminRole.MANAGER)
+    @Roles(...MANAGER_ROLES)
     @HttpCode(204)
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         await this.faq.remove(id);

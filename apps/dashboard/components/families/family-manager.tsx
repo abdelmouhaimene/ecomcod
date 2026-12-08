@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AdminRole, type FamilyPayload, type PublicFamily } from '@repo/types';
+import { type FamilyPayload, type PublicFamily } from '@repo/types';
 import { AdminApiError, adminApi } from '../../lib/admin-api';
+import { canManageStock } from '../../lib/access';
 import { useAuth } from '../providers/auth-provider';
 import { useDashboard } from '../providers/dashboard-provider';
 
@@ -28,8 +29,7 @@ const emptyForm: FamilyFormState = { name: '', ref: '', description: '' };
 export function FamilyManager(): React.JSX.Element {
     const { admin } = useAuth();
     const { locale, t } = useDashboard();
-    const canManage =
-        admin?.role === AdminRole.SYSTEM || admin?.role === AdminRole.MANAGER;
+    const canManage = canManageStock(admin?.role);
 
     const [families, setFamilies] = useState<PublicFamily[]>([]);
     const [loading, setLoading] = useState(true);

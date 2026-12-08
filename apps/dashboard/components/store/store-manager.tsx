@@ -96,6 +96,7 @@ export function StoreManager(): React.JSX.Element {
     const [notice, setNotice] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [uploadingLogo, setUploadingLogo] = useState(false);
+    const [tab, setTab] = useState<'details' | 'gallery'>('details');
 
     const videoPreviewUrl = form ? toYouTubeEmbedUrl(form.homeVideoUrl) : '';
 
@@ -210,6 +211,16 @@ export function StoreManager(): React.JSX.Element {
         }
     };
 
+    const savedForm = store ? formFromStore(store) : null;
+    const dirty = Boolean(form && savedForm && JSON.stringify(form) !== JSON.stringify(savedForm));
+
+    const handleDiscard = () => {
+        if (!store) return;
+        setForm(formFromStore(store));
+        setFormError(null);
+        setNotice(null);
+    };
+
     return (
         <>
             <header className="page-heading toolbar">
@@ -217,363 +228,430 @@ export function StoreManager(): React.JSX.Element {
                     <h2 className="page-title">{t('storeTitle')}</h2>
                     <p className="page-subtitle">{t('storeSubtitle')}</p>
                 </div>
-                <div className="toolbar-actions">
-                    <button
-                        type="button"
-                        className="button secondary small"
-                        onClick={() => void loadStore()}
-                        disabled={loading}
-                    >
-                        {t('refresh')}
-                    </button>
-                </div>
+                {tab === 'details' ? (
+                    <div className="toolbar-actions">
+                        <button
+                            type="button"
+                            className="button secondary small"
+                            onClick={() => void loadStore()}
+                            disabled={loading}
+                        >
+                            {t('refresh')}
+                        </button>
+                    </div>
+                ) : null}
             </header>
 
-            {notice ? (
-                <p className="notice success" role="status">
-                    {notice}
-                </p>
-            ) : null}
-            {formError ? (
-                <p className="notice error" role="alert">
-                    {formError}
-                </p>
-            ) : null}
-            {!canManage ? (
-                <div className="notice info" role="note">
-                    <strong className="notice-title">{t('catalogReadOnlyTitle')}</strong>
-                    <span>{t('catalogReadOnlyDescription')}</span>
-                </div>
-            ) : null}
-
-            {loading ? (
-                <div className="center-state">
-                    <span className="state-spinner" aria-hidden="true" />
-                    <p className="state-text">{t('storeLoading')}</p>
-                </div>
-            ) : loadError ? (
-                <div className="empty-state">
-                    <p className="state-text">{loadError}</p>
+            <div className="page-tabs" role="tablist" aria-label={t('storeTitle')}>
+                {(['details', 'gallery'] as const).map((value) => (
                     <button
+                        key={value}
                         type="button"
-                        className="button secondary small"
-                        onClick={() => void loadStore()}
+                        role="tab"
+                        id={`store-tab-${value}`}
+                        aria-selected={tab === value}
+                        aria-controls={`store-panel-${value}`}
+                        className={tab === value ? 'page-tab active' : 'page-tab'}
+                        onClick={() => setTab(value)}
                     >
-                        {t('retry')}
+                        {value === 'details' ? t('storeTabDetails') : t('storeTabGallery')}
                     </button>
+                ))}
+            </div>
+
+            {tab === 'gallery' ? (
+                <div
+                    className="store-panel"
+                    role="tabpanel"
+                    id="store-panel-gallery"
+                    aria-labelledby="store-tab-gallery"
+                >
+                    <GalleryManager embedded />
                 </div>
-            ) : !form ? null : (
-                <>
-                    <section className="section-card narrow" aria-labelledby="store-identity-title">
-                        <h3 className="section-title" id="store-identity-title">
-                            {t('storeIdentity')}
-                        </h3>
-                        <div className="form-stack compact">
-                            <div className="field">
-                                <label className="field-label" htmlFor="store-name">
-                                    {t('storeName')}
-                                </label>
-                                <input
-                                    id="store-name"
-                                    className="field-input"
-                                    value={form.name}
-                                    disabled={!canManage}
-                                    onChange={(event) => setField('name', event.target.value)}
-                                />
-                            </div>
-                            <div className="field">
-                                <label className="field-label" htmlFor="store-description">
-                                    {t('storeDescription')}
-                                </label>
-                                <textarea
-                                    id="store-description"
-                                    className="field-input"
-                                    rows={4}
-                                    value={form.description}
-                                    disabled={!canManage}
-                                    onChange={(event) => setField('description', event.target.value)}
-                                />
-                            </div>
-                            <div className="field">
-                                <label className="field-label" htmlFor="store-logo">
-                                    {t('storeLogo')}
-                                </label>
-                                <p className="field-hint">{t('storeLogoHint')}</p>
-                                <input
-                                    id="store-logo"
-                                    className="field-input"
-                                    value={form.logo}
-                                    disabled={!canManage}
-                                    onChange={(event) => setField('logo', event.target.value)}
-                                    placeholder="/uploads/logo.png"
-                                />
-                                {canManage ? (
-                                    <div className="image-card-controls">
-                                        <label className="button secondary small" htmlFor="store-logo-file">
-                                            {uploadingLogo ? t('uploading') : t('uploadStoreLogo')}
-                                        </label>
-                                        <input
-                                            id="store-logo-file"
-                                            className="sr-only"
-                                            type="file"
-                                            accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                                            aria-label={t('uploadStoreLogo')}
-                                            disabled={uploadingLogo || saving}
-                                            onChange={(event) => void handleLogoUpload(event)}
-                                        />
-                                    </div>
-                                ) : null}
-                                {form.logo ? (
-                                    <div className="avatar-preview">
-                                        <img
-                                            className="store-logo-preview"
-                                            src={resolveMediaUrl(form.logo)}
-                                            alt=""
-                                        />
-                                    </div>
-                                ) : null}
-                            </div>
+            ) : (
+                <div
+                    className="store-panel"
+                    role="tabpanel"
+                    id="store-panel-details"
+                    aria-labelledby="store-tab-details"
+                >
+                    {notice ? (
+                        <p className="notice success" role="status">
+                            {notice}
+                        </p>
+                    ) : null}
+                    {formError ? (
+                        <p className="notice error" role="alert">
+                            {formError}
+                        </p>
+                    ) : null}
+                    {!canManage ? (
+                        <div className="notice info" role="note">
+                            <strong className="notice-title">{t('catalogReadOnlyTitle')}</strong>
+                            <span>{t('catalogReadOnlyDescription')}</span>
                         </div>
-                    </section>
+                    ) : null}
 
-                    <section className="section-card narrow" aria-labelledby="store-contact-title">
-                        <h3 className="section-title" id="store-contact-title">
-                            {t('storeContact')}
-                        </h3>
-                        <div className="form-stack compact">
-                            <div className="field-grid">
-                                <div className="field">
-                                    <label className="field-label" htmlFor="store-email">
-                                        {t('storeEmail')}
-                                    </label>
-                                    <input
-                                        id="store-email"
-                                        className="field-input"
-                                        type="email"
-                                        value={form.email}
-                                        disabled={!canManage}
-                                        onChange={(event) => setField('email', event.target.value)}
-                                    />
+                    {loading ? (
+                        <div className="center-state">
+                            <span className="state-spinner" aria-hidden="true" />
+                            <p className="state-text">{t('storeLoading')}</p>
+                        </div>
+                    ) : loadError ? (
+                        <div className="empty-state">
+                            <p className="state-text">{loadError}</p>
+                            <button
+                                type="button"
+                                className="button secondary small"
+                                onClick={() => void loadStore()}
+                            >
+                                {t('retry')}
+                            </button>
+                        </div>
+                    ) : !form ? null : (
+                        <>
+                            <div className="store-layout">
+                                <div className="store-column">
+                                    <section className="section-card" aria-labelledby="store-identity-title">
+                                        <h3 className="section-title" id="store-identity-title">
+                                            {t('storeIdentity')}
+                                        </h3>
+                                        <div className="form-stack compact">
+                                            <div className="field">
+                                                <span className="field-label">{t('storeLogo')}</span>
+                                                <div className="store-logo-field">
+                                                    <div className="store-logo-box">
+                                                        {form.logo ? (
+                                                            <img
+                                                                className="store-logo-preview"
+                                                                src={resolveMediaUrl(form.logo)}
+                                                                alt=""
+                                                            />
+                                                        ) : (
+                                                            <span className="store-logo-placeholder" aria-hidden="true">
+                                                                {(form.name.trim() || 'EC').slice(0, 2).toUpperCase()}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="store-logo-inputs">
+                                                        <input
+                                                            id="store-logo"
+                                                            className="field-input"
+                                                            aria-label={t('storeLogo')}
+                                                            value={form.logo}
+                                                            disabled={!canManage}
+                                                            onChange={(event) => setField('logo', event.target.value)}
+                                                            placeholder="/uploads/logo.png"
+                                                        />
+                                                        <div className="store-logo-actions">
+                                                            {canManage ? (
+                                                                <>
+                                                                    <label className="button secondary small" htmlFor="store-logo-file">
+                                                                        {uploadingLogo ? t('uploading') : t('uploadStoreLogo')}
+                                                                    </label>
+                                                                    <input
+                                                                        id="store-logo-file"
+                                                                        className="sr-only"
+                                                                        type="file"
+                                                                        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                                                                        aria-label={t('uploadStoreLogo')}
+                                                                        disabled={uploadingLogo || saving}
+                                                                        onChange={(event) => void handleLogoUpload(event)}
+                                                                    />
+                                                                </>
+                                                            ) : null}
+                                                            <span className="field-hint">{t('storeLogoHint')}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="field">
+                                                <label className="field-label" htmlFor="store-name">
+                                                    {t('storeName')}
+                                                </label>
+                                                <input
+                                                    id="store-name"
+                                                    className="field-input"
+                                                    value={form.name}
+                                                    disabled={!canManage}
+                                                    onChange={(event) => setField('name', event.target.value)}
+                                                />
+                                            </div>
+                                            <div className="field">
+                                                <label className="field-label" htmlFor="store-description">
+                                                    {t('storeDescription')}
+                                                </label>
+                                                <textarea
+                                                    id="store-description"
+                                                    className="field-input"
+                                                    rows={4}
+                                                    value={form.description}
+                                                    disabled={!canManage}
+                                                    onChange={(event) => setField('description', event.target.value)}
+                                                />
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <section className="section-card" aria-labelledby="store-contact-title">
+                                        <h3 className="section-title" id="store-contact-title">
+                                            {t('storeContact')}
+                                        </h3>
+                                        <div className="form-stack compact">
+                                            <div className="field-grid">
+                                                <div className="field">
+                                                    <label className="field-label" htmlFor="store-email">
+                                                        {t('storeEmail')}
+                                                    </label>
+                                                    <input
+                                                        id="store-email"
+                                                        className="field-input"
+                                                        type="email"
+                                                        value={form.email}
+                                                        disabled={!canManage}
+                                                        onChange={(event) => setField('email', event.target.value)}
+                                                    />
+                                                </div>
+                                                <div className="field">
+                                                    <label className="field-label" htmlFor="store-website">
+                                                        {t('storeWebsite')}
+                                                    </label>
+                                                    <input
+                                                        id="store-website"
+                                                        className="field-input"
+                                                        value={form.website}
+                                                        disabled={!canManage}
+                                                        onChange={(event) => setField('website', event.target.value)}
+                                                        placeholder="https://example.com"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="field">
+                                                <span className="field-label">{t('storePhones')}</span>
+                                                <div className="store-phone-list">
+                                                    {form.phones.map((phone, index) => (
+                                                        <div className="store-phone-row" key={index}>
+                                                            <input
+                                                                className="field-input"
+                                                                type="tel"
+                                                                aria-label={`${t('storePhone')} ${index + 1}`}
+                                                                value={phone}
+                                                                disabled={!canManage}
+                                                                onChange={(event) =>
+                                                                    setField(
+                                                                        'phones',
+                                                                        form.phones.map((item, itemIndex) =>
+                                                                            itemIndex === index ? event.target.value : item
+                                                                        )
+                                                                    )
+                                                                }
+                                                            />
+                                                            {canManage ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="store-icon-button"
+                                                                    aria-label={`${t('removePhone')} ${index + 1}`}
+                                                                    title={t('removePhone')}
+                                                                    onClick={() =>
+                                                                        setField(
+                                                                            'phones',
+                                                                            form.phones.filter((_, itemIndex) => itemIndex !== index)
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                                                        <path d="M6 6l12 12M18 6 6 18" />
+                                                                    </svg>
+                                                                </button>
+                                                            ) : null}
+                                                        </div>
+                                                    ))}
+                                                    {canManage ? (
+                                                        <button
+                                                            type="button"
+                                                            className="button secondary small store-add-phone"
+                                                            onClick={() => setField('phones', [...form.phones, ''])}
+                                                        >
+                                                            + {t('addPhone')}
+                                                        </button>
+                                                    ) : null}
+                                                </div>
+                                            </div>
+
+                                            <div className="field">
+                                                <label className="field-label" htmlFor="store-address">
+                                                    {t('storeAddress')}
+                                                </label>
+                                                <input
+                                                    id="store-address"
+                                                    className="field-input"
+                                                    value={form.address}
+                                                    disabled={!canManage}
+                                                    onChange={(event) => setField('address', event.target.value)}
+                                                />
+                                            </div>
+
+                                            <div className="field">
+                                                <label className="field-label" htmlFor="store-map-query">
+                                                    {t('storeMapQuery')}
+                                                </label>
+                                                <input
+                                                    id="store-map-query"
+                                                    className="field-input"
+                                                    value={form.mapQuery}
+                                                    disabled={!canManage}
+                                                    onChange={(event) => setField('mapQuery', event.target.value)}
+                                                    placeholder="36.7538, 3.0588"
+                                                />
+                                                <p className="field-hint">{t('storeMapHint')}</p>
+                                                {store?.mapEmbedUrl ? (
+                                                    <>
+                                                        <iframe
+                                                            className="store-map-frame"
+                                                            src={store.mapEmbedUrl}
+                                                            title={t('storeMapQuery')}
+                                                            loading="lazy"
+                                                            referrerPolicy="no-referrer-when-downgrade"
+                                                        />
+                                                        <a
+                                                            className="text-link"
+                                                            href={store.mapLink}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                        >
+                                                            {t('storeMapLink')}
+                                                        </a>
+                                                    </>
+                                                ) : (
+                                                    <p className="store-media-empty">{t('storeMapPreview')}</p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </section>
                                 </div>
-                                <div className="field">
-                                    <label className="field-label" htmlFor="store-website">
-                                        {t('storeWebsite')}
-                                    </label>
-                                    <input
-                                        id="store-website"
-                                        className="field-input"
-                                        value={form.website}
-                                        disabled={!canManage}
-                                        onChange={(event) => setField('website', event.target.value)}
-                                        placeholder="https://example.com"
-                                    />
+
+                                <div className="store-column">
+                                    <section className="section-card" aria-labelledby="store-social-title">
+                                        <h3 className="section-title" id="store-social-title">
+                                            {t('storeSocial')}
+                                        </h3>
+                                        <p className="section-description">{t('storeSocialHint')}</p>
+                                        <div className="store-social-list">
+                                            {SOCIAL_PLATFORMS.map((platform) => {
+                                                const field = form.social[platform];
+                                                return (
+                                                    <div
+                                                        className={field.enabled ? 'store-social-row enabled' : 'store-social-row'}
+                                                        key={platform}
+                                                    >
+                                                        <label className="store-social-check">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={field.enabled}
+                                                                disabled={!canManage}
+                                                                aria-label={`${t('storeUseSocial')} ${SOCIAL_LABELS[platform]}`}
+                                                                onChange={(event) =>
+                                                                    setSocialField(platform, { enabled: event.target.checked })
+                                                                }
+                                                            />
+                                                            <span>{SOCIAL_LABELS[platform]}</span>
+                                                        </label>
+                                                        <input
+                                                            className="field-input"
+                                                            type="url"
+                                                            aria-label={`${SOCIAL_LABELS[platform]} ${t('storeSocialUrl')}`}
+                                                            placeholder="https://"
+                                                            value={field.url}
+                                                            disabled={!canManage || !field.enabled}
+                                                            onChange={(event) =>
+                                                                setSocialField(platform, { url: event.target.value })
+                                                            }
+                                                        />
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </section>
+
+                                    <section className="section-card" aria-labelledby="store-video-title">
+                                        <div className="store-card-heading">
+                                            <h3 className="section-title" id="store-video-title">
+                                                {t('storeVideo')}
+                                            </h3>
+                                            <label className="store-social-check">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={form.homeVideoEnabled}
+                                                    disabled={!canManage}
+                                                    onChange={(event) =>
+                                                        setField('homeVideoEnabled', event.target.checked)
+                                                    }
+                                                />
+                                                <span>{t('storeVideoEnabled')}</span>
+                                            </label>
+                                        </div>
+                                        <p className="section-description">{t('storeVideoHint')}</p>
+                                        <div className="field">
+                                            <label className="field-label" htmlFor="store-video-url">
+                                                {t('storeVideoUrl')}
+                                            </label>
+                                            <input
+                                                id="store-video-url"
+                                                className="field-input"
+                                                type="url"
+                                                value={form.homeVideoUrl}
+                                                disabled={!canManage}
+                                                placeholder="https://www.youtube.com/watch?v=..."
+                                                onChange={(event) => setField('homeVideoUrl', event.target.value)}
+                                            />
+                                        </div>
+                                        {videoPreviewUrl ? (
+                                            <iframe
+                                                className="store-video-frame"
+                                                src={videoPreviewUrl}
+                                                title={t('storeVideo')}
+                                                loading="lazy"
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                                allowFullScreen
+                                                referrerPolicy="strict-origin-when-cross-origin"
+                                            />
+                                        ) : (
+                                            <p className="store-media-empty">{t('storeVideoPreview')}</p>
+                                        )}
+                                    </section>
                                 </div>
                             </div>
 
-                            <div className="field">
-                                <span className="field-label">{t('storePhones')}</span>
-                                <div className="store-phone-list">
-                                    {form.phones.map((phone, index) => (
-                                        <div className="store-phone-row" key={index}>
-                                            <input
-                                                className="field-input"
-                                                type="tel"
-                                                aria-label={`${t('storePhone')} ${index + 1}`}
-                                                value={phone}
-                                                disabled={!canManage}
-                                                onChange={(event) =>
-                                                    setField(
-                                                        'phones',
-                                                        form.phones.map((item, itemIndex) =>
-                                                            itemIndex === index ? event.target.value : item
-                                                        )
-                                                    )
-                                                }
-                                            />
-                                            {canManage ? (
-                                                <button
-                                                    type="button"
-                                                    className="button danger small"
-                                                    aria-label={`${t('removePhone')} ${index + 1}`}
-                                                    onClick={() =>
-                                                        setField(
-                                                            'phones',
-                                                            form.phones.filter((_, itemIndex) => itemIndex !== index)
-                                                        )
-                                                    }
-                                                >
-                                                    {t('removePhone')}
-                                                </button>
-                                            ) : null}
-                                        </div>
-                                    ))}
-                                </div>
-                                {canManage ? (
-                                    <div className="image-card-controls">
+                            {canManage ? (
+                                <div className={dirty ? 'save-bar dirty' : 'save-bar'}>
+                                    <span className="save-bar-status">
+                                        <span className="save-bar-dot" aria-hidden="true" />
+                                        {dirty ? t('storeUnsaved') : t('storeNoChanges')}
+                                    </span>
+                                    <div className="save-bar-actions">
                                         <button
                                             type="button"
                                             className="button secondary small"
-                                            onClick={() => setField('phones', [...form.phones, ''])}
+                                            onClick={handleDiscard}
+                                            disabled={!dirty || saving}
                                         >
-                                            {t('addPhone')}
+                                            {t('discardChanges')}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="button primary small"
+                                            onClick={() => void handleSave()}
+                                            disabled={!dirty || saving || uploadingLogo}
+                                        >
+                                            {saving ? t('saving') : t('save')}
                                         </button>
                                     </div>
-                                ) : null}
-                            </div>
-
-                            <div className="field">
-                                <label className="field-label" htmlFor="store-address">
-                                    {t('storeAddress')}
-                                </label>
-                                <input
-                                    id="store-address"
-                                    className="field-input"
-                                    value={form.address}
-                                    disabled={!canManage}
-                                    onChange={(event) => setField('address', event.target.value)}
-                                />
-                            </div>
-
-                            <div className="field">
-                                <label className="field-label" htmlFor="store-map-query">
-                                    {t('storeMapQuery')}
-                                </label>
-                                <p className="field-hint">{t('storeMapHint')}</p>
-                                <input
-                                    id="store-map-query"
-                                    className="field-input"
-                                    value={form.mapQuery}
-                                    disabled={!canManage}
-                                    onChange={(event) => setField('mapQuery', event.target.value)}
-                                    placeholder="36.7538, 3.0588"
-                                />
-                                {store?.mapEmbedUrl ? (
-                                    <>
-                                        <iframe
-                                            className="store-map-frame"
-                                            src={store.mapEmbedUrl}
-                                            title={t('storeMapQuery')}
-                                            loading="lazy"
-                                            referrerPolicy="no-referrer-when-downgrade"
-                                        />
-                                        <a
-                                            className="text-link"
-                                            href={store.mapLink}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                        >
-                                            {t('storeMapLink')}
-                                        </a>
-                                    </>
-                                ) : (
-                                    <p className="field-hint">{t('storeMapPreview')}</p>
-                                )}
-                            </div>
-                        </div>
-                    </section>
-
-                    <section className="section-card narrow" aria-labelledby="store-social-title">
-                        <h3 className="section-title" id="store-social-title">
-                            {t('storeSocial')}
-                        </h3>
-                        <p className="section-description">{t('storeSocialHint')}</p>
-                        <div className="store-social-list">
-                            {SOCIAL_PLATFORMS.map((platform) => {
-                                const field = form.social[platform];
-                                return (
-                                    <div className="store-social-row" key={platform}>
-                                        <label className="store-social-check">
-                                            <input
-                                                type="checkbox"
-                                                checked={field.enabled}
-                                                disabled={!canManage}
-                                                aria-label={`${t('storeUseSocial')} ${SOCIAL_LABELS[platform]}`}
-                                                onChange={(event) =>
-                                                    setSocialField(platform, { enabled: event.target.checked })
-                                                }
-                                            />
-                                            <span>{SOCIAL_LABELS[platform]}</span>
-                                        </label>
-                                        <input
-                                            className="field-input"
-                                            type="url"
-                                            aria-label={`${SOCIAL_LABELS[platform]} ${t('storeSocialUrl')}`}
-                                            placeholder="https://"
-                                            value={field.url}
-                                            disabled={!canManage || !field.enabled}
-                                            onChange={(event) =>
-                                                setSocialField(platform, { url: event.target.value })
-                                            }
-                                        />
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </section>
-
-                    <section className="section-card narrow" aria-labelledby="store-video-title">
-                        <h3 className="section-title" id="store-video-title">
-                            {t('storeVideo')}
-                        </h3>
-                        <p className="section-description">{t('storeVideoHint')}</p>
-                        <div className="store-video-toggle">
-                            <label className="store-social-check">
-                                <input
-                                    type="checkbox"
-                                    checked={form.homeVideoEnabled}
-                                    disabled={!canManage}
-                                    aria-label={t('storeVideoEnabled')}
-                                    onChange={(event) =>
-                                        setField('homeVideoEnabled', event.target.checked)
-                                    }
-                                />
-                                <span>{t('storeVideoEnabled')}</span>
-                            </label>
-                        </div>
-                        <div className="field">
-                            <label className="field-label" htmlFor="store-video-url">
-                                {t('storeVideoUrl')}
-                            </label>
-                            <input
-                                id="store-video-url"
-                                className="field-input"
-                                type="url"
-                                value={form.homeVideoUrl}
-                                disabled={!canManage}
-                                placeholder="https://www.youtube.com/watch?v=..."
-                                onChange={(event) => setField('homeVideoUrl', event.target.value)}
-                            />
-                        </div>
-                        {videoPreviewUrl ? (
-                            <iframe
-                                className="store-video-frame"
-                                src={videoPreviewUrl}
-                                title={t('storeVideo')}
-                                loading="lazy"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                allowFullScreen
-                                referrerPolicy="strict-origin-when-cross-origin"
-                            />
-                        ) : (
-                            <p className="field-hint">{t('storeVideoPreview')}</p>
-                        )}
-                    </section>
-
-                    <GalleryManager embedded />
-
-                    {canManage ? (
-                        <div className="form-actions">
-                            <button
-                                type="button"
-                                className="button primary"
-                                onClick={() => void handleSave()}
-                                disabled={saving || uploadingLogo}
-                            >
-                                {saving ? t('saving') : t('save')}
-                            </button>
-                        </div>
-                    ) : null}
-                </>
+                                </div>
+                            ) : null}
+                        </>
+                    )}
+                </div>
             )}
         </>
     );
