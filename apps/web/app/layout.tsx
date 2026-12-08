@@ -8,7 +8,6 @@ import { AuthProvider } from '../context/auth-context';
 import { StoreInfoProvider } from '../context/store-info-context';
 import { Header } from '../components/layout/header';
 import { Footer } from '../components/layout/footer';
-import { BottomNav } from '../components/layout/bottom-nav';
 import { TrackingProvider } from '../components/tracking/tracking-provider';
 import { catalogApi } from '../lib/api';
 import { resolveMediaUrl } from '../lib/catalog';
@@ -103,7 +102,6 @@ export default async function RootLayout({
                   <Header currentLocale={locale} />
                   <div className="flex-1">{children}</div>
                   <Footer />
-                  <BottomNav />
                   <TrackingProvider />
                 </StoreInfoProvider>
               </AuthProvider>
