@@ -59,12 +59,18 @@ export function ProductDetailsSkeleton() {
   );
 }
 
-export default function ProductDetails() {
+interface ProductDetailsProps {
+  /** Product id or slug; defaults to the `[slug]` route param. Landing pages pass it explicitly. */
+  slug?: string;
+}
+
+export default function ProductDetails({ slug: slugProp }: ProductDetailsProps = {}) {
   const t = useTranslations('product');
   const tCommon = useTranslations('common');
   const router = useRouter();
   const params = useParams<{ slug: string }>();
-  const slug = Array.isArray(params.slug) ? params.slug[0] ?? '' : params.slug ?? '';
+  const routeSlug = Array.isArray(params.slug) ? params.slug[0] ?? '' : params.slug ?? '';
+  const slug = slugProp ?? routeSlug;
   const { addToCart, isWishlisted, toggleWishlist } = useStore();
 
   const [product, setProduct] = React.useState<PublicProduct | null>(null);

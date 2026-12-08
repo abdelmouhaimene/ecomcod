@@ -23,6 +23,7 @@ import { CreateTracking1795760000000 } from './migrations/1795760000000-CreateTr
 import { CommentApproval1795770000000 } from './migrations/1795770000000-CommentApproval.js';
 import { CreateAdSpend1795780000000 } from './migrations/1795780000000-CreateAdSpend.js';
 import { AddStockAdminRole1795790000000 } from './migrations/1795790000000-AddStockAdminRole.js';
+import { CreateLandingPages1795800000000 } from './migrations/1795800000000-CreateLandingPages.js';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { AddStockAdminRole1795790000000 } from './migrations/1795790000000-AddSt
           CommentApproval1795770000000,
           CreateAdSpend1795780000000,
           AddStockAdminRole1795790000000,
+          CreateLandingPages1795800000000,
         ];
 
         return {

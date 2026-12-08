@@ -41,6 +41,8 @@ import {
   type FamilyPayload,
   type GalleryPhotoPayload,
   type GalleryState,
+  type LandingPagePayload,
+  type PublicLandingPage,
   type GalleryStatusPayload,
   type MessageResponse,
   type OfferPayload,
@@ -93,6 +95,8 @@ export type {
   PublicComment,
   GalleryPhotoPayload,
   GalleryState,
+  LandingPagePayload,
+  PublicLandingPage,
   GalleryStatusPayload,
   PublicGalleryPhoto,
   FamilyPayload,
@@ -415,6 +419,18 @@ export const adminApi = {
     }),
   removeGalleryPhoto: (id: string) =>
     adminFetch<void>(`/v1/admin/gallery/photos/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // Landing pages (system/manager only).
+  listLandingPages: () => adminFetch<PublicLandingPage[]>('/v1/admin/landing-pages'),
+  createLandingPage: (payload: LandingPagePayload) =>
+    adminFetch<PublicLandingPage>('/v1/admin/landing-pages', { method: 'POST', body: payload }),
+  updateLandingPage: (id: string, payload: LandingPagePayload) =>
+    adminFetch<PublicLandingPage>(`/v1/admin/landing-pages/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: payload,
+    }),
+  removeLandingPage: (id: string) =>
+    adminFetch<void>(`/v1/admin/landing-pages/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Storefront FAQ (all active admins may read; system/manager may mutate).
   listFaqs: () => adminFetch<PublicFaqItem[]>('/v1/admin/faq'),

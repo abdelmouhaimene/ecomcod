@@ -158,7 +158,7 @@ export interface PublicProduct<TDate = string> {
 }
 
 /** Image processing profile requested by the dashboard uploader. */
-export type UploadImageKind = 'product' | 'client' | 'gallery' | 'category-icon' | 'logo';
+export type UploadImageKind = 'product' | 'client' | 'gallery' | 'category-icon' | 'logo' | 'landing';
 
 export interface UploadImageResponse {
     url: string;

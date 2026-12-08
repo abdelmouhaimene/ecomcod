@@ -299,14 +299,20 @@ export function OfferDetailsSkeleton() {
   );
 }
 
-export default function OfferDetails() {
+interface OfferDetailsProps {
+  /** Offer id; defaults to the `[id]` route param. Landing pages pass it explicitly. */
+  id?: string;
+}
+
+export default function OfferDetails({ id: idProp }: OfferDetailsProps = {}) {
   const t = useTranslations('offer');
   const tHome = useTranslations('home');
   const tCommon = useTranslations('common');
   const locale = useLocale();
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const id = Array.isArray(params.id) ? params.id[0] ?? '' : params.id ?? '';
+  const routeId = Array.isArray(params.id) ? params.id[0] ?? '' : params.id ?? '';
+  const id = idProp ?? routeId;
   const { startOfferCheckout } = useStore();
 
   const [offer, setOffer] = React.useState<PublicOffer | null>(null);
