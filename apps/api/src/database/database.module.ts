@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
+import { CreateUsersAndAdmins1794800000000 } from './migrations/1794800000000-CreateUsersAndAdmins.js';
 import { CreateCatalog1794883200000 } from './migrations/1794883200000-CreateCatalog.js';
 import { CreateStock1794973200000 } from './migrations/1794973200000-CreateStock.js';
 import { CreateVariantSkusAndMovements1795065600000 } from './migrations/1795065600000-CreateVariantSkusAndMovements.js';
@@ -37,6 +38,7 @@ import { CreateLandingPages1795800000000 } from './migrations/1795800000000-Crea
         // development data is backfilled (e.g. stock lines get a DEFAULT SKU)
         // before TypeORM applies new NOT NULL columns.
         const migrations = [
+          CreateUsersAndAdmins1794800000000,
           CreateCatalog1794883200000,
           CreateStock1794973200000,
           CreateVariantSkusAndMovements1795065600000,
@@ -74,7 +76,8 @@ import { CreateLandingPages1795800000000 } from './migrations/1795800000000-Crea
           synchronize: !isProduction,
           migrations,
           migrationsRun: true,
-          ssl: isProduction ? { rejectUnauthorized: false } : false,
+          // The bundled Postgres container has no TLS; set DATABASE_SSL=true for a hosted database.
+          ssl: configService.get<string>('DATABASE_SSL') === 'true' ? { rejectUnauthorized: false } : false,
         };
       },
     }),

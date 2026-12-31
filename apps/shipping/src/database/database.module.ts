@@ -29,7 +29,8 @@ import { PendingApiEvents1795780000000 } from './migrations/1795780000000-Pendin
           migrations: [CreateShipping1795700000000, AddShipmentPayment1795740000000, PendingApiEvents1795780000000],
           migrationsRun: true,
           migrationsTableName: 'shipping_migrations',
-          ssl: isProduction ? { rejectUnauthorized: false } : false,
+          // The bundled Postgres container has no TLS; set DATABASE_SSL=true for a hosted database.
+          ssl: config.get<string>('DATABASE_SSL') === 'true' ? { rejectUnauthorized: false } : false,
         };
       },
     }),

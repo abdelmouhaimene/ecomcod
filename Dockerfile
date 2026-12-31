@@ -55,6 +55,8 @@ RUN pnpm run build --filter=${APP_NAME}...
 FROM base AS runner-nextjs
 WORKDIR /app
 ARG APP_NAME
+# ARG is gone once the image is built; CMD needs it at startup
+ENV APP_NAME=${APP_NAME}
 
 ENV NODE_ENV=production
 ENV HOSTNAME="0.0.0.0"
@@ -64,14 +66,15 @@ RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 USER nextjs
 
-COPY --from=builder /app/apps/${APP_NAME}/public ./public
 # Automatically leverage output traces to reduce image size
 # https://nextjs.org/docs/advanced-features/output-file-tracing
 COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/static ./apps/${APP_NAME}/.next/static
+# server.js serves public/ from its own folder, not from the workspace root
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/public ./apps/${APP_NAME}/public
 
 # Start the standalone Next.js server
-CMD node apps/${APP_NAME}/server.js
+CMD ["sh", "-c", "exec node apps/${APP_NAME}/server.js"]
 
 # =======================================================================
 # Stage 6: Runner for NestJS (api)
@@ -79,6 +82,8 @@ CMD node apps/${APP_NAME}/server.js
 FROM base AS runner-nestjs
 WORKDIR /app
 ARG APP_NAME
+# ARG is gone once the image is built; CMD needs it at startup
+ENV APP_NAME=${APP_NAME}
 
 ENV NODE_ENV=production
 
@@ -94,8 +99,10 @@ COPY --from=builder --chown=nestjs:nodejs /app/apps/${APP_NAME}/package.json ./a
 COPY --from=builder --chown=nestjs:nodejs /app/apps/${APP_NAME}/dist ./apps/${APP_NAME}/dist
 COPY --from=installer --chown=nestjs:nodejs /app/node_modules ./node_modules
 COPY --from=installer --chown=nestjs:nodejs /app/apps/${APP_NAME}/node_modules ./apps/${APP_NAME}/node_modules
+# node_modules/@repo/types is a link to this workspace package
+COPY --from=builder --chown=nestjs:nodejs /app/packages/types ./packages/types
 
 USER nestjs
 
 # Start the NestJS application
-CMD node apps/${APP_NAME}/dist/main
+CMD ["sh", "-c", "exec node apps/${APP_NAME}/dist/main"]

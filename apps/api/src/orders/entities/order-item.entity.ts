@@ -4,6 +4,7 @@ import {
     CreateDateColumn,
     Entity,
     Index,
+    JoinColumn,
     ManyToOne,
     PrimaryGeneratedColumn,
 } from 'typeorm';
@@ -63,6 +64,7 @@ export class OrderItem {
     order: Order;
 
     @ManyToOne('ProductSku', { onDelete: 'RESTRICT' })
+    @JoinColumn({ name: 'skuId' })
     skuRelation: ProductSku;
 
     @ManyToOne('Product', { onDelete: 'RESTRICT' })
