@@ -10,7 +10,7 @@ import {
     type LandingTargetType,
     type PublicLandingPage,
     type PublicOffer,
-    type PublicProduct,
+    type AdminProduct,
 } from '@repo/types';
 import { AdminApiError, adminApi, resolveMediaUrl } from '../../lib/admin-api';
 import { useDashboard } from '../providers/dashboard-provider';
@@ -70,7 +70,7 @@ export function LandingPageManager(): React.JSX.Element {
     const { t } = useDashboard();
 
     const [pages, setPages] = useState<PublicLandingPage[]>([]);
-    const [products, setProducts] = useState<PublicProduct[]>([]);
+    const [products, setProducts] = useState<AdminProduct[]>([]);
     const [offers, setOffers] = useState<PublicOffer[]>([]);
     const [storeUrl, setStoreUrl] = useState('');
     const [loading, setLoading] = useState(true);

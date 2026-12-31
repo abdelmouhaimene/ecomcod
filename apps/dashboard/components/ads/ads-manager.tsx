@@ -13,7 +13,7 @@ import {
     type AdPlatform,
     type AdSpendEntry,
     type AdTopUpSummary,
-    type PublicProduct,
+    type AdminProduct,
 } from '@repo/types';
 import { readAdExport, type ParsedImport } from '../../lib/ad-import';
 import { AdminApiError, adminApi } from '../../lib/admin-api';
@@ -84,7 +84,7 @@ interface Shared {
     format: Format;
     accounts: AdAccountSummary[];
     campaigns: AdCampaignSummary[];
-    products: PublicProduct[];
+    products: AdminProduct[];
     reload: () => Promise<void>;
     notify: (message: string, tone?: 'success' | 'error') => void;
 }
@@ -96,7 +96,7 @@ export function AdsManager(): React.JSX.Element {
     const format = useFormat(locale);
     const [accounts, setAccounts] = useState<AdAccountSummary[]>([]);
     const [campaigns, setCampaigns] = useState<AdCampaignSummary[]>([]);
-    const [products, setProducts] = useState<PublicProduct[]>([]);
+    const [products, setProducts] = useState<AdminProduct[]>([]);
     const [loading, setLoading] = useState(true);
     const [notice, setNotice] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
     const [spendVersion, setSpendVersion] = useState(0);

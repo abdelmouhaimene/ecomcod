@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     AdminRole,
-    type PublicProduct,
-    type PublicProductSku,
+    type AdminProduct,
+    type AdminProductSku,
     type PublicStockAvailability,
     type PublicStockEntry,
     type PublicSupplier,
@@ -45,11 +45,11 @@ function nextTempKey(): string {
     return `line-temp-${Date.now()}-${tempKeyCounter}`;
 }
 
-function activeSkus(product: PublicProduct | undefined): PublicProductSku[] {
+function activeSkus(product: AdminProduct | undefined): AdminProductSku[] {
     return (product?.skus ?? []).filter((sku) => sku.isActive);
 }
 
-function makeLine(product: PublicProduct | undefined = undefined): LineDraft {
+function makeLine(product: AdminProduct | undefined = undefined): LineDraft {
     return {
         key: nextTempKey(),
         productId: product?.id ?? '',
@@ -104,7 +104,7 @@ export function StockManager(): React.JSX.Element {
     const canDelete = admin?.role === AdminRole.SYSTEM;
 
     const [entries, setEntries] = useState<PublicStockEntry[]>([]);
-    const [products, setProducts] = useState<PublicProduct[]>([]);
+    const [products, setProducts] = useState<AdminProduct[]>([]);
     const [suppliers, setSuppliers] = useState<PublicSupplier[]>([]);
     const [availability, setAvailability] = useState<PublicStockAvailability[]>([]);
     const [loading, setLoading] = useState(true);
@@ -160,7 +160,7 @@ export function StockManager(): React.JSX.Element {
         [products],
     );
     const skuById = useMemo(() => {
-        const map = new Map<string, PublicProductSku>();
+        const map = new Map<string, AdminProductSku>();
         for (const product of products) {
             for (const sku of product.skus) map.set(sku.id, sku);
         }

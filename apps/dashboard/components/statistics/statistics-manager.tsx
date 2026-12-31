@@ -5,7 +5,7 @@ import {
     AdminRole,
     type StatisticsBreakdownRow,
     type StatisticsDay,
-    type PublicProduct,
+    type AdminProduct,
     type StatisticsReport,
 } from '@repo/types';
 import { AdminApiError, adminApi } from '../../lib/admin-api';
@@ -90,7 +90,7 @@ export function StatisticsManager(): React.JSX.Element {
     const [error, setError] = useState<string | null>(null);
     const [tab, setTab] = useState<BreakdownTab>('byProduct');
     const [productId, setProductId] = useState('');
-    const [products, setProducts] = useState<PublicProduct[]>([]);
+    const [products, setProducts] = useState<AdminProduct[]>([]);
     const format = useFormatters(locale);
 
     const load = useCallback(async (from: string, to: string, product: string) => {

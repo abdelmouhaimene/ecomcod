@@ -6,7 +6,7 @@ import {
     type OfferPayload,
     type OfferType,
     type PublicOffer,
-    type PublicProduct,
+    type AdminProduct,
     type SingleOfferMode,
 } from '@repo/types';
 import { AdminApiError, adminApi } from '../../lib/admin-api';
@@ -135,7 +135,7 @@ export function OfferManager(): React.JSX.Element {
         admin?.role === AdminRole.SYSTEM || admin?.role === AdminRole.MANAGER;
 
     const [offers, setOffers] = useState<PublicOffer[]>([]);
-    const [products, setProducts] = useState<PublicProduct[]>([]);
+    const [products, setProducts] = useState<AdminProduct[]>([]);
     const [loading, setLoading] = useState(true);
     const [listError, setListError] = useState<string | null>(null);
     const [search, setSearch] = useState('');

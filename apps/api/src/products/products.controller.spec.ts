@@ -59,7 +59,8 @@ describe('PublicProductsController', () => {
   const envelope = { items: [], total: 0, page: 1, limit: 9, totalPages: 0 };
   const service = {
     findPaginated: vi.fn(async () => envelope),
-    findOne: vi.fn(async () => ({ id: 'product-1' })),
+    findOne: vi.fn(async () => ({ id: 'product-1', PMP: 10 })),
+    findOnePublic: vi.fn(async () => ({ id: 'product-1' })),
   };
 
   beforeEach(async () => {
@@ -75,6 +76,12 @@ describe('PublicProductsController', () => {
     const query = { page: 2, limit: 9, q: 'audio' } as FindProductsDto;
     await expect(controller.findAll(query)).resolves.toBe(envelope);
     expect(service.findPaginated).toHaveBeenCalledWith(query);
+  });
+
+  it('never serves the admin product, which carries purchase costs', async () => {
+    await expect(controller.findOne('product-1')).resolves.toEqual({ id: 'product-1' });
+    expect(service.findOnePublic).toHaveBeenCalledWith('product-1');
+    expect(service.findOne).not.toHaveBeenCalled();
   });
 
   it('keeps both public routes free of admin role requirements', () => {

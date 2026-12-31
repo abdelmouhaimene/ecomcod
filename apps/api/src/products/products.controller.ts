@@ -10,11 +10,11 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { STOCK_ROLES, type PublicProduct } from '@repo/types';
+import { STOCK_ROLES, type AdminProduct } from '@repo/types';
 import { Roles } from '../admins/decorators/roles.decorator.js';
 import { AdminGuard } from '../admins/guards/admin.guard.js';
 import { ProductDto } from './dto/product.dto.js';
-import { ProductsService, type PublicProductWithDates } from './products.service.js';
+import { ProductsService, type AdminProductWithDates } from './products.service.js';
 
 /** Stock management: stock keepers and managers read and change products. */
 @Controller({ path: 'admin/products', version: '1' })
@@ -24,18 +24,18 @@ export class ProductsController {
   constructor(private readonly products: ProductsService) { }
 
   @Get()
-  findAll(): Promise<PublicProductWithDates[]> {
+  findAll(): Promise<AdminProductWithDates[]> {
     return this.products.findAll();
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<PublicProduct<Date>> {
+  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<AdminProduct<Date>> {
     return this.products.findOne(id);
   }
 
   @Post()
   @Roles(...STOCK_ROLES)
-  create(@Body() dto: ProductDto): Promise<PublicProduct<Date>> {
+  create(@Body() dto: ProductDto): Promise<AdminProduct<Date>> {
     return this.products.create(dto);
   }
 
@@ -44,7 +44,7 @@ export class ProductsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ProductDto,
-  ): Promise<PublicProduct<Date>> {
+  ): Promise<AdminProduct<Date>> {
     return this.products.update(id, dto);
   }
 

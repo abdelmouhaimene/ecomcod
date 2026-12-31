@@ -19,6 +19,6 @@ export class PublicProductsController {
     @Get(':id')
     @PublicCache(30)
     findOne(@Param('id', ParseUUIDPipe) id: string): Promise<PublicProduct<Date>> {
-        return this.products.findOne(id);
+        return this.products.findOnePublic(id);
     }
 }

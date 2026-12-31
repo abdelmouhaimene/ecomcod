@@ -58,7 +58,7 @@ import {
   type PublicOffer,
   type PublicPolicyArticle,
   type PublicOrder,
-  type PublicProduct,
+  type AdminProduct,
   type PublicStoreInfo,
   type PublicStockAvailability,
   type PublicStockEntry,
@@ -111,9 +111,9 @@ export type {
   PublicOrder,
   PolicyArticlePayload,
   PublicPolicyArticle,
-  PublicProduct,
+  AdminProduct,
   PublicProductImage,
-  PublicProductSku,
+  AdminProductSku,
   PublicProductVariant,
   PublicStoreInfo,
   PublicStockAvailability,
@@ -359,13 +359,13 @@ export const adminApi = {
     adminFetch<void>(`/v1/admin/categories/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Products (all active admins may read; system/manager may mutate).
-  listProducts: () => adminFetch<PublicProduct[]>('/v1/admin/products'),
+  listProducts: () => adminFetch<AdminProduct[]>('/v1/admin/products'),
   getProduct: (id: string) =>
-    adminFetch<PublicProduct>(`/v1/admin/products/${encodeURIComponent(id)}`),
+    adminFetch<AdminProduct>(`/v1/admin/products/${encodeURIComponent(id)}`),
   createProduct: (payload: ProductPayload) =>
-    adminFetch<PublicProduct>('/v1/admin/products', { method: 'POST', body: payload }),
+    adminFetch<AdminProduct>('/v1/admin/products', { method: 'POST', body: payload }),
   updateProduct: (id: string, payload: ProductPayload) =>
-    adminFetch<PublicProduct>(`/v1/admin/products/${encodeURIComponent(id)}`, {
+    adminFetch<AdminProduct>(`/v1/admin/products/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: payload,
     }),
