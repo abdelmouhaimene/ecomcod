@@ -9,7 +9,7 @@ import { StoreInfoProvider } from '../context/store-info-context';
 import { Header } from '../components/layout/header';
 import { Footer } from '../components/layout/footer';
 import { TrackingProvider } from '../components/tracking/tracking-provider';
-import { catalogApi } from '../lib/api';
+import { loadStoreInfo } from '../lib/store-info';
 import { resolveMediaUrl } from '../lib/catalog';
 import './globals.css';
 
@@ -35,9 +35,8 @@ const materialSymbols = localFont({
   display: 'swap',
 });
 
-const FALLBACK_TITLE = 'AURELIA TECH | High-End Precision Hardware & Tech Accessories';
-const FALLBACK_DESCRIPTION =
-  'Architectural precision hardware and high-grade physical accoutrements crafted for discerning computational environments.';
+/** Only shown while the API is unavailable; the real values come from the dashboard. */
+const FALLBACK_TITLE = 'Online store';
 const FALLBACK_ICON = '/favicon.ico';
 
 /** Makes relative image and canonical URLs absolute for link previews. */
@@ -50,24 +49,15 @@ const metadataBase = (() => {
 })();
 
 export async function generateMetadata(): Promise<Metadata> {
-  try {
-    const store = await catalogApi.getStore();
-    const name = store.name || FALLBACK_TITLE;
-    return {
-      metadataBase,
-      // Product pages set their own title: "Product | Store".
-      title: { default: name, template: `%s | ${name}` },
-      description: store.description || FALLBACK_DESCRIPTION,
-      icons: { icon: resolveMediaUrl(store.logo) || FALLBACK_ICON },
-    };
-  } catch {
-    return {
-      metadataBase,
-      title: FALLBACK_TITLE,
-      description: FALLBACK_DESCRIPTION,
-      icons: { icon: FALLBACK_ICON },
-    };
-  }
+  const store = await loadStoreInfo();
+  const name = store?.name || FALLBACK_TITLE;
+  return {
+    metadataBase,
+    // Product pages set their own title: "Product | Store".
+    title: { default: name, template: `%s | ${name}` },
+    description: store?.description || undefined,
+    icons: { icon: (store?.logo && resolveMediaUrl(store.logo)) || FALLBACK_ICON },
+  };
 }
 
 export default async function RootLayout({
@@ -77,6 +67,7 @@ export default async function RootLayout({
 }>) {
   const locale = await getLocale();
   const messages = await getMessages();
+  const store = await loadStoreInfo();
   const isRtl = locale === 'ar';
 
   return (
@@ -98,7 +89,7 @@ export default async function RootLayout({
           >
             <StoreProvider>
               <AuthProvider>
-                <StoreInfoProvider>
+                <StoreInfoProvider initialStore={store}>
                   <Header currentLocale={locale} />
                   <div className="flex-1">{children}</div>
                   <Footer />

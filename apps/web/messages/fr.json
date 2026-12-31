@@ -1,6 +1,6 @@
 {
   "common": {
-    "brandName": "AURELIA TECH",
+    "brandName": "Notre boutique",
     "currency": "DZD",
     "search": "Rechercher du matériel haut de gamme...",
     "close": "Fermer",
@@ -144,13 +144,8 @@
       "play": "Lire la vidéo"
     },
     "footer": {
-      "about": "Matériel de précision architecturale et accessoires physiques conçus pour les environnements de calcul les plus exigeants.",
       "boutique": "Boutique Flagship",
-      "boutiqueAddress": "540 Madison Ave, New York, NY",
       "concierge": "Conciergerie & Service Client",
-      "conciergePhone": "+1 800 450 GOLD",
-      "conciergeEmail": "support@aurumtech.luxury",
-      "conciergeHours": "Lun–Sam : 09h00 – 20h00 EST",
       "links": {
         "policy": "Politique",
         "faq": "FAQ",

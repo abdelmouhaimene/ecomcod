@@ -13,6 +13,14 @@ export const SOCIAL_PLATFORMS = [
 
 export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 
+/**
+ * What the storefront navbar shows: the store logo, its name, both, or a
+ * separate image (e.g. a wide logo that already contains the name).
+ */
+export const HEADER_BRANDS = ['both', 'logo', 'name', 'image'] as const;
+
+export type HeaderBrand = (typeof HEADER_BRANDS)[number];
+
 export interface PublicStorePhone {
     id: string;
     /** Display/filter value, kept exactly as entered. */
@@ -32,6 +40,9 @@ export interface PublicStoreInfo<TDate = string> {
     description: string;
     /** Absolute URL or API-relative upload path; empty when no logo is set. */
     logo: string;
+    headerBrand: HeaderBrand;
+    /** Navbar image used when `headerBrand` is `image`; empty when not set. */
+    headerLogo: string;
     email: string;
     website: string;
     /** Human-readable address shown next to the map. */
@@ -59,6 +70,9 @@ export interface StoreInfoPayload {
     name: string;
     description: string;
     logo: string;
+    /** Omitting a navbar field keeps its saved value. */
+    headerBrand?: HeaderBrand;
+    headerLogo?: string;
     email: string;
     website: string;
     address: string;

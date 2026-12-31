@@ -24,6 +24,8 @@ describe('Store (e2e)', () => {
         name: 'AURELIA TECH',
         description: 'Precision hardware and high-grade accessories for discerning workspaces.',
         logo: '',
+        headerBrand: 'both',
+        headerLogo: '',
         email: 'support@aurumtech.luxury',
         website: '',
         address: '',
@@ -87,6 +89,8 @@ describe('Store (e2e)', () => {
         const response = await request(app.getHttpServer()).get('/v1/store').expect(200);
         expect(response.body).toMatchObject({
             name: 'AURELIA TECH',
+            headerBrand: 'both',
+            headerLogo: '',
             mapLink: '',
             mapEmbedUrl: '',
             homeVideoEnabled: false,
@@ -161,6 +165,8 @@ describe('Store (e2e)', () => {
             name: 'Aurelia Tech',
             description: 'Precision hardware for every desk.',
             logo: '/uploads/logo.png',
+            headerBrand: 'image',
+            headerLogo: '/uploads/wide.webp',
             email: 'hello@aurelia.dz',
             website: 'https://aurelia.dz',
             address: '540 Madison Ave, New York',
@@ -180,6 +186,8 @@ describe('Store (e2e)', () => {
         expect(updated.body).toMatchObject({
             name: 'Aurelia Tech',
             logo: '/uploads/logo.png',
+            headerBrand: 'image',
+            headerLogo: '/uploads/wide.webp',
             email: 'hello@aurelia.dz',
             phones: [
                 expect.objectContaining({ number: '+1 800 450', position: 0 }),

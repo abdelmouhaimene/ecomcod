@@ -6,7 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { PublicOrder } from '@repo/types';
 import { catalogApi } from '../../lib/api';
-import { formatPrice } from '../../lib/catalog';
+import { useStoreInfo } from '../../context/store-info-context';
+import { formatPrice, telHref } from '../../lib/catalog';
 import { trackOrderPlaced } from '../../lib/tracking/tracker';
 
 /** Only a fresh order counts as a conversion, not a later visit of the page. */
@@ -33,6 +34,8 @@ export default function OrderConfirmation() {
   const t = useTranslations('tracking');
   const tCommon = useTranslations('common');
   const searchParams = useSearchParams();
+  const { store } = useStoreInfo();
+  const storePhone = store?.phones[0]?.number;
 
   const orderNumberParam = searchParams.get('order') ?? '';
   const orderIdParam = searchParams.get('id') ?? '';
@@ -122,20 +125,24 @@ export default function OrderConfirmation() {
 
           <div className="flex flex-col items-center">
             <span className="font-label-caps text-label-caps tracking-widest text-primary font-bold">
-              {tCommon('brandName')}
+              {store?.name || tCommon('brandName')}
             </span>
             <span className="font-label-caps text-[9px] tracking-widest text-secondary font-medium -mt-0.5">
               {t('vaultBadge')}
             </span>
           </div>
 
-          <a
-            href="tel:+18004504653"
-            className="flex items-center justify-center p-1 text-primary hover:text-primary-container transition-colors duration-150 active:scale-95"
-            aria-label={t('contactConcierge')}
-          >
-            <span className="material-symbols-outlined text-[20px]">support_agent</span>
-          </a>
+          {storePhone ? (
+            <a
+              href={telHref(storePhone)}
+              className="flex items-center justify-center p-1 text-primary hover:text-primary-container transition-colors duration-150 active:scale-95"
+              aria-label={t('contactConcierge')}
+            >
+              <span className="material-symbols-outlined text-[20px]">support_agent</span>
+            </a>
+          ) : (
+            <span className="w-7" aria-hidden="true" />
+          )}
         </div>
       </header>
 
@@ -324,13 +331,15 @@ export default function OrderConfirmation() {
                 </p>
               </div>
             </div>
-            <a
-              href="tel:+18004504653"
-              className="p-1.5 rounded-lg border border-primary-container text-primary hover:bg-surface-container-low transition-colors text-xs flex items-center space-x-1"
-            >
-              <span className="material-symbols-outlined text-[16px]">phone</span>
-              <span className="font-label-caps text-[10px]">{t('courierCall')}</span>
-            </a>
+            {storePhone ? (
+              <a
+                href={telHref(storePhone)}
+                className="p-1.5 rounded-lg border border-primary-container text-primary hover:bg-surface-container-low transition-colors text-xs flex items-center space-x-1"
+              >
+                <span className="material-symbols-outlined text-[16px]">phone</span>
+                <span className="font-label-caps text-[10px]">{t('courierCall')}</span>
+              </a>
+            ) : null}
           </div>
 
           <div className="w-full h-32 rounded-lg bg-surface-container-low border border-outline-variant/30 overflow-hidden relative flex items-center justify-center">
@@ -355,15 +364,17 @@ export default function OrderConfirmation() {
             </span>
           </Link>
 
-          <a
-            href="tel:+18004504653"
-            className="w-full py-3 px-4 rounded-lg border border-outline-variant text-on-surface hover:bg-surface-container-low font-label-caps text-[11px] font-semibold tracking-wider flex items-center justify-center space-x-2 active:scale-95 transition-all"
-          >
-            <span className="material-symbols-outlined text-[16px] text-primary">
-              support_agent
-            </span>
-            <span>{t('contactConcierge')}</span>
-          </a>
+          {storePhone ? (
+            <a
+              href={telHref(storePhone)}
+              className="w-full py-3 px-4 rounded-lg border border-outline-variant text-on-surface hover:bg-surface-container-low font-label-caps text-[11px] font-semibold tracking-wider flex items-center justify-center space-x-2 active:scale-95 transition-all"
+            >
+              <span className="material-symbols-outlined text-[16px] text-primary">
+                support_agent
+              </span>
+              <span>{t('contactConcierge')}</span>
+            </a>
+          ) : null}
         </section>
       </main>
     </div>

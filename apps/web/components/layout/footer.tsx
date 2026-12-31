@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useStoreInfo } from '../../context/store-info-context';
-import { resolveMediaUrl } from '../../lib/catalog';
+import { resolveMediaUrl, telHref } from '../../lib/catalog';
 import { SocialLinks } from './social-links';
 
 export function Footer() {
@@ -35,58 +35,60 @@ export function Footer() {
                 <span className="font-label-caps text-label-caps text-primary dark:text-inverse-primary tracking-widest font-bold">
                   {store?.name || tCommon('brandName')}
                 </span>
-                <p className="font-body-sm text-body-sm text-on-surface-variant mt-2 max-w-md">
-                  {store?.description || t('about')}
-                </p>
+                {store?.description ? (
+                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-2 max-w-md">
+                    {store.description}
+                  </p>
+                ) : null}
               </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex items-start space-x-2.5">
-                <span className="material-symbols-outlined text-[20px] text-primary mt-0.5">
-                  storefront
-                </span>
-                <div>
-                  <p className="font-label-caps text-[10px] uppercase text-outline tracking-wider">
-                    {t('boutique')}
-                  </p>
-                  <p className="font-body-sm text-body-sm font-medium text-on-surface">
-                    {store?.address || t('boutiqueAddress')}
-                  </p>
+              {store?.address ? (
+                <div className="flex items-start space-x-2.5">
+                  <span className="material-symbols-outlined text-[20px] text-primary mt-0.5">
+                    storefront
+                  </span>
+                  <div>
+                    <p className="font-label-caps text-[10px] uppercase text-outline tracking-wider">
+                      {t('boutique')}
+                    </p>
+                    <p className="font-body-sm text-body-sm font-medium text-on-surface">
+                      {store.address}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              ) : null}
 
-              <div className="flex items-start space-x-2.5">
-                <span className="material-symbols-outlined text-[20px] text-primary mt-0.5">
-                  support_agent
-                </span>
-                <div>
-                  <p className="font-label-caps text-[10px] uppercase text-outline tracking-wider">
-                    {t('concierge')}
-                  </p>
-                  {store?.phones.length ? (
-                    store.phones.map((phone) => (
+              {store && (store.phones.length > 0 || store.email) ? (
+                <div className="flex items-start space-x-2.5">
+                  <span className="material-symbols-outlined text-[20px] text-primary mt-0.5">
+                    support_agent
+                  </span>
+                  <div>
+                    <p className="font-label-caps text-[10px] uppercase text-outline tracking-wider">
+                      {t('concierge')}
+                    </p>
+                    {store.phones.map((phone) => (
                       <a
                         key={phone.id}
-                        href={`tel:${phone.number.replace(/[^\d+]/g, '')}`}
+                        href={telHref(phone.number)}
                         className="block font-body-sm text-body-sm text-on-surface font-medium hover:underline"
                       >
                         {phone.number}
                       </a>
-                    ))
-                  ) : (
-                    <p className="font-body-sm text-body-sm text-on-surface font-medium">
-                      {t('conciergePhone')}
-                    </p>
-                  )}
-                  <a
-                    href={`mailto:${store?.email || t('conciergeEmail')}`}
-                    className="block font-body-sm text-body-sm text-on-surface-variant text-[12px] hover:underline"
-                  >
-                    {store?.email || t('conciergeEmail')}
-                  </a>
+                    ))}
+                    {store.email ? (
+                      <a
+                        href={`mailto:${store.email}`}
+                        className="block font-body-sm text-body-sm text-on-surface-variant text-[12px] hover:underline"
+                      >
+                        {store.email}
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
+              ) : null}
             </div>
 
             {/* Links sit below the phone numbers and email */}

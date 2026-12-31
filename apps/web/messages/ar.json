@@ -1,6 +1,6 @@
 {
   "common": {
-    "brandName": "أوريليا تيك",
+    "brandName": "متجرنا",
     "currency": "DZD",
     "search": "البحث في الأجهزة الفاخرة...",
     "close": "إغلاق",
@@ -144,13 +144,8 @@
       "play": "تشغيل الفيديو"
     },
     "footer": {
-      "about": "أجهزة هندسية دقيقة ومقتنيات فيزيائية راقية صُممت لأكثر بيئات الحوسبة تطلباً.",
       "boutique": "البوتيك الرئيسي",
-      "boutiqueAddress": "540 جادة ماديسون، نيويورك",
       "concierge": "خدمة الكونسيرج ورعاية العملاء",
-      "conciergePhone": "+1 800 450 GOLD",
-      "conciergeEmail": "support@aurumtech.luxury",
-      "conciergeHours": "الإثنين–السبت: 09:00 – 20:00 بتوقيت نيويورك",
       "links": {
         "policy": "السياسة",
         "faq": "الأسئلة الشائعة",

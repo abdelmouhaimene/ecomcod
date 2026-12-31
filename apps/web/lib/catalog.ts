@@ -105,3 +105,8 @@ export function offerProductIds(offers: readonly PublicOffer[]): string[] {
   }
   return [...ids];
 }
+
+/** `tel:` link for a phone number typed with spaces or dashes. */
+export function telHref(number: string): string {
+  return `tel:${number.replace(/[^\d+]/g, '')}`;
+}

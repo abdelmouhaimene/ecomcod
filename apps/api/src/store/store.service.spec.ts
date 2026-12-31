@@ -43,6 +43,8 @@ describe('StoreService', () => {
             name: 'AURELIA TECH',
             description: 'Precision hardware.',
             logo: '',
+            headerBrand: 'both',
+            headerLogo: '',
             email: 'support@aurumtech.luxury',
             website: '',
             address: '',
@@ -126,6 +128,21 @@ describe('StoreService', () => {
                 ],
             }),
         ).rejects.toBeInstanceOf(BadRequestException);
+        expect(transaction).not.toHaveBeenCalled();
+    });
+
+    it('saves the navbar choice and image', async () => {
+        await service.update({ ...payload, headerBrand: 'image', headerLogo: '/uploads/wide.webp' });
+
+        expect(manager.save).toHaveBeenCalledWith(
+            expect.objectContaining({ headerBrand: 'image', headerLogo: '/uploads/wide.webp' }),
+        );
+    });
+
+    it('rejects the navbar image option without an image', async () => {
+        await expect(service.update({ ...payload, headerBrand: 'image' })).rejects.toBeInstanceOf(
+            BadRequestException,
+        );
         expect(transaction).not.toHaveBeenCalled();
     });
 

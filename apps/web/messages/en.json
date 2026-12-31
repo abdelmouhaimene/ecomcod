@@ -1,6 +1,6 @@
 {
   "common": {
-    "brandName": "AURELIA TECH",
+    "brandName": "Our store",
     "currency": "DZD",
     "search": "Search premium tech...",
     "close": "Close",
@@ -144,13 +144,8 @@
       "play": "Play the video"
     },
     "footer": {
-      "about": "Architectural precision hardware and high-grade physical accoutrements crafted for discerning computational environments.",
       "boutique": "Flagship Boutique",
-      "boutiqueAddress": "540 Madison Ave, New York, NY",
       "concierge": "Concierge & Client Care",
-      "conciergePhone": "+1 800 450 GOLD",
-      "conciergeEmail": "support@aurumtech.luxury",
-      "conciergeHours": "Mon–Sat: 09:00 – 20:00 EST",
       "links": {
         "policy": "Policy",
         "faq": "FAQ",

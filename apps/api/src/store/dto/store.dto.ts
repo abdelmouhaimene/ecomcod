@@ -16,8 +16,10 @@ import {
     type ValidationOptions,
 } from 'class-validator';
 import {
+    HEADER_BRANDS,
     SOCIAL_PLATFORMS,
     parseYouTubeVideoId,
+    type HeaderBrand,
     type SocialPlatform,
     type StoreInfoPayload,
 } from '@repo/types';
@@ -84,6 +86,16 @@ export class StoreInfoDto implements StoreInfoPayload {
     @IsString()
     @MaxLength(500)
     logo: string;
+
+    @IsOptional()
+    @IsIn(HEADER_BRANDS)
+    headerBrand?: HeaderBrand;
+
+    @IsOptional()
+    @Transform(blankToEmpty)
+    @IsString()
+    @MaxLength(500)
+    headerLogo?: string;
 
     @Transform(trim)
     @IsEmail()

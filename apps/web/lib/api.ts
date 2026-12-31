@@ -140,7 +140,8 @@ export const catalogApi = {
   listActiveFaqs: () => apiFetch<PublicFaqItem[]>('/v1/faq'),
   listActivePolicies: () => apiFetch<PublicPolicyArticle[]>('/v1/policy'),
   getGallery: () => apiFetch<GalleryState>('/v1/gallery'),
-  getStore: () => apiFetch<PublicStoreInfo>('/v1/store'),
+  getStore: (options?: Pick<ApiFetchOptions, 'cache'>) =>
+    apiFetch<PublicStoreInfo>('/v1/store', options),
   /** Published landing page at `storeURL/<slug>`; 404 when unknown or hidden. */
   getLandingPage: (slug: string) =>
     apiFetch<PublicLandingPage>(`/v1/landing-pages/${encodeURIComponent(slug)}`),

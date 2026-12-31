@@ -3,8 +3,8 @@ import { Suspense } from 'react';
 import { LoginForm } from '../../components/auth/login-form';
 
 export const metadata: Metadata = {
-  title: 'Client Access | AURELIA TECH',
-  description: 'Sign in to your AURELIA TECH account with a one-time email code or Google.',
+  title: 'Sign in',
+  description: 'Sign in to your account with your email or Google.',
 };
 
 export default function LoginPage() {

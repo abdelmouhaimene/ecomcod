@@ -17,10 +17,20 @@ const StoreInfoContext = React.createContext<StoreInfoContextValue>({
   reload: () => undefined,
 });
 
-/** Loads the dashboard-managed store details once for the header and global footer. */
-export function StoreInfoProvider({ children }: { children: React.ReactNode }) {
-  const [store, setStore] = React.useState<PublicStoreInfo | null>(null);
-  const [loading, setLoading] = React.useState(true);
+/**
+ * Shares the dashboard-managed store details with the header and footer. They
+ * come with the server-rendered page, so the real name shows from the start;
+ * the browser only fetches them when the server could not.
+ */
+export function StoreInfoProvider({
+  initialStore,
+  children,
+}: {
+  initialStore: PublicStoreInfo | null;
+  children: React.ReactNode;
+}) {
+  const [store, setStore] = React.useState<PublicStoreInfo | null>(initialStore);
+  const [loading, setLoading] = React.useState(initialStore === null);
 
   const load = React.useCallback(() => {
     let cancelled = false;
@@ -41,7 +51,8 @@ export function StoreInfoProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  React.useEffect(load, [load]);
+  const needsLoad = initialStore === null;
+  React.useEffect(() => (needsLoad ? load() : undefined), [load, needsLoad]);
 
   const value = React.useMemo(() => ({ store, loading, reload: () => { load(); } }), [load, loading, store]);
   return <StoreInfoContext.Provider value={value}>{children}</StoreInfoContext.Provider>;

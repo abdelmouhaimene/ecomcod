@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import {
     AdminRole,
+    HEADER_BRANDS,
     parseYouTubeVideoId,
     SOCIAL_PLATFORMS,
     toYouTubeEmbedUrl,
+    type HeaderBrand,
     type PublicStoreInfo,
     type SocialPlatform,
     type StoreInfoPayload,
@@ -27,6 +29,13 @@ const STORE_TAB_LABELS: Record<StoreTab, TranslationKey> = {
     landing: 'storeTabLanding',
 };
 
+const HEADER_BRAND_LABELS: Record<HeaderBrand, TranslationKey> = {
+    both: 'storeNavbarBoth',
+    logo: 'storeNavbarLogo',
+    name: 'storeNavbarName',
+    image: 'storeNavbarImage',
+};
+
 const SOCIAL_LABELS: Record<SocialPlatform, string> = {
     tiktok: 'TikTok',
     youtube: 'YouTube',
@@ -46,6 +55,8 @@ interface StoreForm {
     name: string;
     description: string;
     logo: string;
+    headerBrand: HeaderBrand;
+    headerLogo: string;
     email: string;
     website: string;
     address: string;
@@ -71,6 +82,8 @@ function formFromStore(info: PublicStoreInfo): StoreForm {
         name: info.name,
         description: info.description,
         logo: info.logo,
+        headerBrand: info.headerBrand,
+        headerLogo: info.headerLogo,
         email: info.email,
         website: info.website,
         address: info.address,
@@ -107,9 +120,16 @@ export function StoreManager(): React.JSX.Element {
     const [formError, setFormError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
-    const [uploadingLogo, setUploadingLogo] = useState(false);
+    const [uploadingLogo, setUploadingLogo] = useState<'logo' | 'headerLogo' | null>(null);
     const [tab, setTab] = useState<StoreTab>('details');
 
+    /** Mirrors the storefront navbar, which falls back to the name without an image. */
+    const navbarImage =
+        !form || form.headerBrand === 'name'
+            ? ''
+            : form.headerBrand === 'image'
+              ? form.headerLogo.trim()
+              : form.logo.trim();
     const videoPreviewUrl = form ? toYouTubeEmbedUrl(form.homeVideoUrl) : '';
 
     const loadStore = useCallback(async () => {
@@ -148,21 +168,24 @@ export function StoreManager(): React.JSX.Element {
         );
     };
 
-    const handleLogoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const handleLogoUpload = async (
+        field: 'logo' | 'headerLogo',
+        event: ChangeEvent<HTMLInputElement>,
+    ) => {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (!file) return;
 
         setFormError(null);
         setNotice(null);
-        setUploadingLogo(true);
+        setUploadingLogo(field);
         try {
             const response = await adminApi.uploadImage(file, 'logo');
-            setField('logo', response.url);
+            setField(field, response.url);
         } catch (caught) {
             setFormError(apiMessage(caught, t('galleryImageError')));
         } finally {
-            setUploadingLogo(false);
+            setUploadingLogo(null);
         }
     };
 
@@ -183,6 +206,10 @@ export function StoreManager(): React.JSX.Element {
             setFormError(t('storeNameRequired'));
             return;
         }
+        if (form.headerBrand === 'image' && !form.headerLogo.trim()) {
+            setFormError(t('storeNavbarImageRequired'));
+            return;
+        }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             setFormError(t('storeEmailRequired'));
             return;
@@ -200,6 +227,8 @@ export function StoreManager(): React.JSX.Element {
             name,
             description: form.description.trim(),
             logo: form.logo.trim(),
+            headerBrand: form.headerBrand,
+            headerLogo: form.headerLogo.trim(),
             email,
             website: form.website.trim(),
             address: form.address.trim(),
@@ -368,7 +397,7 @@ export function StoreManager(): React.JSX.Element {
                                                             {canManage ? (
                                                                 <>
                                                                     <label className="button secondary small" htmlFor="store-logo-file">
-                                                                        {uploadingLogo ? t('uploading') : t('uploadStoreLogo')}
+                                                                        {uploadingLogo === 'logo' ? t('uploading') : t('uploadStoreLogo')}
                                                                     </label>
                                                                     <input
                                                                         id="store-logo-file"
@@ -376,8 +405,8 @@ export function StoreManager(): React.JSX.Element {
                                                                         type="file"
                                                                         accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
                                                                         aria-label={t('uploadStoreLogo')}
-                                                                        disabled={uploadingLogo || saving}
-                                                                        onChange={(event) => void handleLogoUpload(event)}
+                                                                        disabled={uploadingLogo !== null || saving}
+                                                                        onChange={(event) => void handleLogoUpload('logo', event)}
                                                                     />
                                                                 </>
                                                             ) : null}
@@ -410,6 +439,81 @@ export function StoreManager(): React.JSX.Element {
                                                     disabled={!canManage}
                                                     onChange={(event) => setField('description', event.target.value)}
                                                 />
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <section className="section-card" aria-labelledby="store-navbar-title">
+                                        <h3 className="section-title" id="store-navbar-title">
+                                            {t('storeNavbar')}
+                                        </h3>
+                                        <p className="section-description">{t('storeNavbarHint')}</p>
+                                        <div className="form-stack compact">
+                                            <div
+                                                className="store-navbar-options"
+                                                role="radiogroup"
+                                                aria-labelledby="store-navbar-title"
+                                            >
+                                                {HEADER_BRANDS.map((value) => (
+                                                    <label key={value} className="store-navbar-option">
+                                                        <input
+                                                            type="radio"
+                                                            name="store-navbar"
+                                                            value={value}
+                                                            checked={form.headerBrand === value}
+                                                            disabled={!canManage}
+                                                            onChange={() => setField('headerBrand', value)}
+                                                        />
+                                                        <span>{t(HEADER_BRAND_LABELS[value])}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                            {form.headerBrand === 'image' ? (
+                                                <div className="field">
+                                                    <label className="field-label" htmlFor="store-header-logo">
+                                                        {t('storeNavbarImageField')}
+                                                    </label>
+                                                    <input
+                                                        id="store-header-logo"
+                                                        className="field-input"
+                                                        value={form.headerLogo}
+                                                        disabled={!canManage}
+                                                        onChange={(event) => setField('headerLogo', event.target.value)}
+                                                        placeholder="/uploads/navbar-logo.png"
+                                                    />
+                                                    <div className="store-logo-actions">
+                                                        {canManage ? (
+                                                            <>
+                                                                <label className="button secondary small" htmlFor="store-header-logo-file">
+                                                                    {uploadingLogo === 'headerLogo'
+                                                                        ? t('uploading')
+                                                                        : t('storeNavbarImageUpload')}
+                                                                </label>
+                                                                <input
+                                                                    id="store-header-logo-file"
+                                                                    className="sr-only"
+                                                                    type="file"
+                                                                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                                                                    aria-label={t('storeNavbarImageUpload')}
+                                                                    disabled={uploadingLogo !== null || saving}
+                                                                    onChange={(event) => void handleLogoUpload('headerLogo', event)}
+                                                                />
+                                                            </>
+                                                        ) : null}
+                                                        <span className="field-hint">{t('storeNavbarImageHint')}</span>
+                                                    </div>
+                                                </div>
+                                            ) : null}
+                                            <div className="field">
+                                                <span className="field-label">{t('storeNavbarPreview')}</span>
+                                                <div className="store-navbar-preview">
+                                                    {navbarImage ? (
+                                                        <img src={resolveMediaUrl(navbarImage)} alt="" />
+                                                    ) : null}
+                                                    {!navbarImage || form.headerBrand === 'both' ? (
+                                                        <span>{form.name}</span>
+                                                    ) : null}
+                                                </div>
                                             </div>
                                         </div>
                                     </section>
@@ -663,7 +767,7 @@ export function StoreManager(): React.JSX.Element {
                                             type="button"
                                             className="button primary small"
                                             onClick={() => void handleSave()}
-                                            disabled={!dirty || saving || uploadingLogo}
+                                            disabled={!dirty || saving || uploadingLogo !== null}
                                         >
                                             {saving ? t('saving') : t('save')}
                                         </button>

@@ -18,6 +18,11 @@ export function Header({ currentLocale = 'en' }: { currentLocale?: string }) {
   const { totalCount } = useStore();
   const { user, logout } = useAuth();
   const { store } = useStoreInfo();
+  const storeName = store?.name || tCommon('brandName');
+  // The dashboard decides what the navbar shows; without its image, use the name.
+  const brand = store?.headerBrand ?? 'both';
+  const brandImage =
+    brand === 'name' ? '' : brand === 'image' ? store?.headerLogo : store?.logo;
   const contactLine = [store?.address, store?.phones[0]?.number].filter(Boolean).join(' • ');
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -31,7 +36,7 @@ export function Header({ currentLocale = 'en' }: { currentLocale?: string }) {
     <>
       <header className="docked full-width top-0 sticky z-50 bg-surface/85 dark:bg-inverse-surface/85 backdrop-blur-md shadow-sm border-b border-outline-variant/30 transition-all duration-200">
         {/* Top Utility & Brand Strip */}
-        <div className="flex items-center justify-between px-margin py-space-sm max-w-7xl mx-auto w-full">
+        <div className="flex items-center justify-between gap-2 px-margin py-space-sm max-w-7xl mx-auto w-full">
           {/* Leading: Menu Icon */}
           <button
             aria-label={t('menu')}
@@ -45,35 +50,37 @@ export function Header({ currentLocale = 'en' }: { currentLocale?: string }) {
           </button>
 
           {/* Center Brand Anchor */}
-          <div className="flex flex-col items-center">
+          <div className="flex min-w-0 flex-1 flex-col items-center">
             <Link
               href="/"
-              className="flex items-center font-label-caps text-label-caps tracking-widest text-primary dark:text-inverse-primary uppercase font-bold hover:opacity-90 transition-opacity"
+              className="flex max-w-full items-center font-label-caps text-label-caps tracking-widest text-primary dark:text-inverse-primary uppercase font-bold hover:opacity-90 transition-opacity"
             >
-              {store?.logo ? (
+              {brandImage ? (
                 <img
-                  src={resolveMediaUrl(store.logo)}
-                  alt={store.name}
-                  className="max-h-8 max-w-[150px] object-contain"
+                  src={resolveMediaUrl(brandImage)}
+                  alt={storeName}
+                  className={`${brand === 'both' ? 'max-h-8' : 'max-h-10'} max-w-full sm:max-w-[180px] object-contain`}
                 />
               ) : (
-                <span>{store?.name || tCommon('brandName')}</span>
+                <span>{storeName}</span>
               )}
             </Link>
-            {store?.logo && (
+            {brandImage && brand === 'both' ? (
               <span className="font-label-caps text-[9px] tracking-[0.22em] text-on-surface-variant/80 -mt-0.5">
-                {store.name || tCommon('brandName')}
+                {storeName}
               </span>
-            )}
+            ) : null}
           </div>
 
           {/* Trailing Action Cluster */}
-          <div className="flex items-center space-x-2">
+          <div className="flex shrink-0 items-center space-x-2">
             {/* Language Selector */}
             <LanguageSelector currentLocale={currentLocale} />
 
-            {/* Dark Mode Toggle */}
-            <ThemeToggle />
+            {/* Dark Mode Toggle: on phones it is in the menu, leaving room for the logo */}
+            <div className="hidden sm:block">
+              <ThemeToggle />
+            </div>
 
             {/* Account / Sign in */}
             <AccountMenu />
@@ -135,7 +142,7 @@ export function Header({ currentLocale = 'en' }: { currentLocale?: string }) {
               <div className="flex items-center justify-between pb-4 border-b border-outline-variant/20 mb-6">
                 <div>
                   <h3 className="font-label-caps text-label-caps tracking-widest text-primary uppercase font-bold">
-                    {store?.name || tCommon('brandName')}
+                    {storeName}
                   </h3>
                 </div>
                 <button

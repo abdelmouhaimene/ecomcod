@@ -35,6 +35,8 @@ export class StoreService {
             website: '',
             address: '',
             logo: '',
+            headerBrand: 'both',
+            headerLogo: '',
             mapQuery: '',
             homeVideoEnabled: false,
             homeVideoUrl: '',
@@ -60,6 +62,8 @@ export class StoreService {
             name: setting.name,
             description: setting.description,
             logo: setting.logo,
+            headerBrand: setting.headerBrand,
+            headerLogo: setting.headerLogo,
             email: setting.email,
             website: setting.website,
             address: setting.address,
@@ -91,10 +95,18 @@ export class StoreService {
         }
 
         const setting = await this.ensureSettings();
+        const headerBrand = dto.headerBrand ?? setting.headerBrand;
+        const headerLogo = dto.headerLogo ?? setting.headerLogo;
+        if (headerBrand === 'image' && !headerLogo) {
+            throw new BadRequestException('Add a navbar image, or choose another navbar option.');
+        }
+
         await this.dataSource.transaction(async (manager) => {
             setting.name = dto.name;
             setting.description = dto.description;
             setting.logo = dto.logo;
+            setting.headerBrand = headerBrand;
+            setting.headerLogo = headerLogo;
             setting.email = dto.email;
             setting.website = dto.website;
             setting.address = dto.address;
