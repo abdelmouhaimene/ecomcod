@@ -516,9 +516,9 @@ export function CheckoutView({ mode }: { mode: CheckoutMode }) {
           </section>
         )}
 
-        <section className="p-3.5 rounded-xl bg-surface-container-low border border-primary-container/40 flex items-start space-x-3 gold-glow-subtle">
+        <section className="p-3.5 rounded-xl bg-surface-container-low border border-primary-container/40 flex items-start gap-3 gold-glow-subtle">
           <span className="material-symbols-outlined text-primary text-[22px] mt-0.5">
-            inventory_2
+            local_shipping
           </span>
           <div>
             <h4 className="font-label-caps text-[11px] font-bold text-on-surface uppercase tracking-wider">
