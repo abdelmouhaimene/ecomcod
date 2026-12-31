@@ -77,7 +77,7 @@ export interface ProductVariantPayload {
     values: ProductVariantValuePayload[];
 }
 
-/** A sellable single- or multi-dimension combination. */
+/** A sellable single- or multi-dimension combination, as any visitor may see it. */
 export interface PublicProductSku<TDate = string> {
     id: string;
     productId: string;
@@ -89,8 +89,6 @@ export interface PublicProductSku<TDate = string> {
     imageId: string | null;
     imageUrl: string;
     stockQuantity: number;
-    /** Weighted average purchase price; server-owned. */
-    PMP: number;
     isActive: boolean;
     /** Ids of the selected `PublicProductVariantValue` rows. */
     variantValueIds: string[];
@@ -124,6 +122,7 @@ export interface PaginatedProducts<TDate = string> {
     totalPages: number;
 }
 
+/** What any visitor may see; purchase costs live on `AdminProduct` only. */
 export interface PublicProduct<TDate = string> {
     id: string;
     ref: string;
@@ -141,8 +140,6 @@ export interface PublicProduct<TDate = string> {
     realSolds: number;
     /** Aggregate stock across all active SKUs; maintained by stock movements. */
     quantity: number;
-    /** Weighted average purchase price (PMP/WAP); maintained by stock movements. */
-    PMP: number;
     /** Shipping size of one unit: kilograms and centimeters; null when unknown. */
     weight: number | null;
     length: number | null;
@@ -155,6 +152,19 @@ export interface PublicProduct<TDate = string> {
     skus: PublicProductSku<TDate>[];
     createdAt: TDate;
     updatedAt: TDate;
+}
+
+/** SKU returned by the admin endpoints: adds the purchase cost. */
+export interface AdminProductSku<TDate = string> extends PublicProductSku<TDate> {
+    /** Weighted average purchase price; server-owned. */
+    PMP: number;
+}
+
+/** Product returned by the admin endpoints: adds the purchase costs. */
+export interface AdminProduct<TDate = string> extends Omit<PublicProduct<TDate>, 'skus'> {
+    /** Weighted average purchase price (PMP/WAP); maintained by stock movements. */
+    PMP: number;
+    skus: AdminProductSku<TDate>[];
 }
 
 /** Image processing profile requested by the dashboard uploader. */

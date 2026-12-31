@@ -12,7 +12,9 @@ import { Category } from '../categories/entities/category.entity.js';
 import { Family } from '../families/entities/family.entity.js';
 import { FindProductsDto } from './dto/find-products.dto.js';
 import { ProductDto } from './dto/product.dto.js';
+import { ProductsController } from './products.controller.js';
 import { ProductsService } from './products.service.js';
+import { PublicProductsController } from './public-products.controller.js';
 import { Product } from './entities/product.entity.js';
 
 type Variant = ProductDto['variants'][number];
@@ -149,8 +151,11 @@ describe('ProductsService', () => {
   let repo: Record<string, ReturnType<typeof vi.fn>>;
   let manager: Record<string, ReturnType<typeof vi.fn>>;
   let dataSource: { transaction: ReturnType<typeof vi.fn> };
+  let getOrSet: ReturnType<typeof vi.fn>;
+  let getManyAndCount: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    getManyAndCount = vi.fn(async () => [[product], 1]);
     const queryBuilder = {
       leftJoinAndSelect: vi.fn(() => queryBuilder),
       andWhere: vi.fn(() => queryBuilder),
@@ -158,7 +163,7 @@ describe('ProductsService', () => {
       addOrderBy: vi.fn(() => queryBuilder),
       skip: vi.fn(() => queryBuilder),
       take: vi.fn(() => queryBuilder),
-      getManyAndCount: vi.fn(async () => [[product], 1]),
+      getManyAndCount,
     };
     repo = {
       createQueryBuilder: vi.fn(() => queryBuilder),
@@ -187,6 +192,8 @@ describe('ProductsService', () => {
       transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(manager)),
     };
 
+    getOrSet = vi.fn(async (_key: string, _ttl: number, loader: () => Promise<unknown>) => loader());
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProductsService,
@@ -196,7 +203,7 @@ describe('ProductsService', () => {
         {
           provide: CacheService,
           useValue: {
-            getOrSet: vi.fn(async (_key: string, _ttl: number, loader: () => Promise<unknown>) => loader()),
+            getOrSet,
             invalidate: vi.fn(async () => undefined),
             invalidatePrefix: vi.fn(async () => undefined),
           },
@@ -214,7 +221,7 @@ describe('ProductsService', () => {
       .map((call) => call[1] as Record<string, unknown>);
   }
 
-  it('maps the full public product shape with nested variants and SKU value links', async () => {
+  it('maps the full admin product shape with nested variants and SKU value links', async () => {
     const result = await service.findOne(product.id);
 
     expect(result).toMatchObject({
@@ -255,6 +262,51 @@ describe('ProductsService', () => {
     expect(result.variants[0].values[0]).not.toHaveProperty('price');
     expect(result.skus[0]).not.toHaveProperty('price');
     expect(result.subtitle).toBe('  Over ear  ');
+  });
+
+  describe('purchase cost (PMP)', () => {
+    const costed = { ...product, PMP: 9000, skus: [skuRow, extraSkuRow] } as unknown as Product;
+    let publicController: PublicProductsController;
+    let adminController: ProductsController;
+
+    beforeEach(() => {
+      repo.findOne.mockResolvedValue(costed);
+      repo.find.mockResolvedValue([costed]);
+      getManyAndCount.mockResolvedValue([[costed], 1]);
+      publicController = new PublicProductsController(service);
+      adminController = new ProductsController(service);
+    });
+
+    it('stays in admin responses, on the product and on every SKU', async () => {
+      const expected = { PMP: 9000, skus: [{ id: 'sku-1', PMP: 10 }, { id: 'sku-2', PMP: 10 }] };
+      await expect(adminController.findOne(product.id)).resolves.toMatchObject(expected);
+      await expect(adminController.findAll()).resolves.toMatchObject([expected]);
+    });
+
+    it('is absent from public responses, which otherwise match the admin product', async () => {
+      const { PMP: _PMP, skus, ...rest } = await adminController.findOne(product.id);
+      const expected = { ...rest, skus: skus.map(({ PMP: _skuPMP, ...sku }) => sku) };
+
+      const one = await publicController.findOne(product.id);
+      const list = await publicController.findAll({} as FindProductsDto);
+
+      // toStrictEqual also rejects a PMP key left with an undefined value.
+      expect(one).toStrictEqual(expected);
+      expect(list.items).toStrictEqual([expected]);
+      expect(JSON.stringify([one, list])).not.toContain('PMP');
+    });
+
+    it('is removed from cached entries that still contain it', async () => {
+      const cached = JSON.parse(JSON.stringify(service.toAdmin(costed)));
+      getOrSet.mockResolvedValueOnce(cached);
+      const one = await publicController.findOne(product.id);
+      getOrSet.mockResolvedValueOnce({ items: [cached], total: 1, page: 1, limit: 9, totalPages: 1 });
+      const list = await publicController.findAll({} as FindProductsDto);
+
+      expect(cached.PMP).toBe(9000);
+      expect(list.items).toHaveLength(1);
+      expect(JSON.stringify([one, list])).not.toContain('PMP');
+    });
   });
 
   it('paginates in the query builder and applies URL filters', async () => {

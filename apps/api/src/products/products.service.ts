@@ -14,11 +14,12 @@ import {
 } from '../cache/cache-keys.js';
 import { CacheService } from '../cache/cache.service.js';
 import type {
+    AdminProduct,
+    AdminProductSku,
     PaginatedProducts,
     PublicCategory,
     PublicFamily,
     PublicProduct,
-    PublicProductSku,
     PublicProductVariant,
     VariantType,
 } from '@repo/types';
@@ -52,8 +53,13 @@ import {
     variantValueIdKey,
 } from './sku.utils.js';
 
-/** Shared wire contract, with real Dates while inside the API. */
-export type PublicProductWithDates = PublicProduct<Date>;
+/** Shared admin wire contract, with real Dates while inside the API. */
+export type AdminProductWithDates = AdminProduct<Date>;
+
+/** Removes the purchase costs, which must never reach the storefront. */
+function withoutCosts({ PMP: _PMP, skus, ...product }: AdminProductWithDates): PublicProduct<Date> {
+    return { ...product, skus: skus.map(({ PMP: _skuPMP, ...sku }) => sku) };
+}
 
 const productRelations = {
     productCategories: { category: true },
@@ -82,7 +88,8 @@ export class ProductsService {
         private readonly cache: CacheService,
     ) { }
 
-    toPublic(product: Product): PublicProductWithDates {
+    /** Admin shape, purchase costs included; public reads go through `withoutCosts`. */
+    toAdmin(product: Product): AdminProductWithDates {
         const images = [...(product.images ?? [])].sort(
             (a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime(),
         );
@@ -133,7 +140,7 @@ export class ProductsService {
                 createdAt: variant.createdAt,
             }));
 
-        const skus: PublicProductSku<Date>[] = [...(product.skus ?? [])]
+        const skus: AdminProductSku<Date>[] = [...(product.skus ?? [])]
             .sort((a, b) => a.label.localeCompare(b.label) || a.sku.localeCompare(b.sku))
             .map((sku) => {
                 const image = sku.image ?? imageById.get(sku.imageId ?? '');
@@ -190,13 +197,13 @@ export class ProductsService {
         };
     }
 
-    async findAll(): Promise<PublicProductWithDates[]> {
-        const load = async (): Promise<PublicProductWithDates[]> => {
+    async findAll(): Promise<AdminProductWithDates[]> {
+        const load = async (): Promise<AdminProductWithDates[]> => {
             const products = await this.repo.find({
                 relations: productRelations,
                 order: { createdAt: 'DESC' },
             });
-            return products.map((product) => this.toPublic(product));
+            return products.map((product) => this.toAdmin(product));
         };
         return this.cache.getOrSet(CACHE_PREFIXES.catalog, CACHE_TTLS_SECONDS.catalog, load);
     }
@@ -205,13 +212,16 @@ export class ProductsService {
      * Public catalog with database-level filtering and pagination. Joins carry
      * the full nested product payload; `getManyAndCount` de-duplicates roots
      * before applying skip/take, so one product never occupies several slots.
+     * Costs are removed after the cache read, so no cached shape can leak them.
      */
     async findPaginated(dto: FindProductsDto): Promise<PaginatedProducts<Date>> {
         const page = dto.page ?? 1;
         const limit = dto.limit ?? 9;
         const key = catalogListKey({ ...dto, page, limit });
 
-        const load = async (): Promise<PaginatedProducts<Date>> => {
+        const load = async (): Promise<
+            Omit<PaginatedProducts<Date>, 'items'> & { items: AdminProductWithDates[] }
+        > => {
             const query = this.repo.createQueryBuilder('product')
                 .leftJoinAndSelect('product.productCategories', 'productCategories')
                 .leftJoinAndSelect('productCategories.category', 'category')
@@ -256,7 +266,7 @@ export class ProductsService {
 
             const [products, total] = await query.getManyAndCount();
             return {
-                items: products.map((product) => this.toPublic(product)),
+                items: products.map((product) => this.toAdmin(product)),
                 total,
                 page,
                 limit,
@@ -264,19 +274,26 @@ export class ProductsService {
             };
         };
 
-        return this.cache.getOrSet(key, CACHE_TTLS_SECONDS.catalog, load);
+        const result = await this.cache.getOrSet(key, CACHE_TTLS_SECONDS.catalog, load);
+        return { ...result, items: result.items.map(withoutCosts) };
     }
 
-    async findOne(id: string): Promise<PublicProductWithDates> {
-        const load = async (): Promise<PublicProductWithDates> => {
+    /** Storefront product; shares the admin cache entry, minus the costs. */
+    async findOnePublic(id: string): Promise<PublicProduct<Date>> {
+        return withoutCosts(await this.findOne(id));
+    }
+
+    /** Admin product, purchase costs included. */
+    async findOne(id: string): Promise<AdminProductWithDates> {
+        const load = async (): Promise<AdminProductWithDates> => {
             const product = await this.repo.findOne({ where: { id }, relations: productRelations });
             if (!product) throw new NotFoundException('Product not found');
-            return this.toPublic(product);
+            return this.toAdmin(product);
         };
         return this.cache.getOrSet(productKey(id), 60, load);
     }
 
-    async create(dto: ProductDto): Promise<PublicProductWithDates> {
+    async create(dto: ProductDto): Promise<AdminProductWithDates> {
         this.validatePayload(dto);
         await this.assertRefFree(dto.ref);
 
@@ -311,7 +328,7 @@ export class ProductsService {
         }
     }
 
-    async update(id: string, dto: ProductDto): Promise<PublicProductWithDates> {
+    async update(id: string, dto: ProductDto): Promise<AdminProductWithDates> {
         const existing = await this.repo.findOne({
             where: { id },
             relations: { families: true, skus: { variantValues: true } },
