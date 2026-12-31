@@ -1,5 +1,5 @@
 import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
-import { LANDING_SLUG_MAX_LENGTH, LANDING_SLUG_PATTERN } from '@repo/types';
+import { LANDING_SLUG_MAX_LENGTH, LANDING_SLUG_PATTERN, type PublicLandingLink } from '@repo/types';
 import { PublicCache } from '../common/public-cache.js';
 import { LandingPagesService, type PublicLandingPageWithDates } from './landing-pages.service.js';
 
@@ -7,6 +7,12 @@ import { LandingPagesService, type PublicLandingPageWithDates } from './landing-
 @Controller({ path: 'landing-pages', version: '1' })
 export class PublicLandingPagesController {
     constructor(private readonly landingPages: LandingPagesService) { }
+
+    @Get()
+    @PublicCache(30)
+    list(): Promise<PublicLandingLink<Date>[]> {
+        return this.landingPages.listPublished();
+    }
 
     @Get(':slug')
     @PublicCache(30)

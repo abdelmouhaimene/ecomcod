@@ -11,6 +11,7 @@ import { Footer } from '../components/layout/footer';
 import { TrackingProvider } from '../components/tracking/tracking-provider';
 import { loadStoreInfo } from '../lib/store-info';
 import { resolveMediaUrl } from '../lib/catalog';
+import { SITE_URL } from '../lib/site';
 import './globals.css';
 
 const plusJakartaSans = localFont({
@@ -39,20 +40,12 @@ const materialSymbols = localFont({
 const FALLBACK_TITLE = 'Online store';
 const FALLBACK_ICON = '/favicon.ico';
 
-/** Makes relative image and canonical URLs absolute for link previews. */
-const metadataBase = (() => {
-  try {
-    return new URL(process.env.SITE_URL || 'http://localhost:3000');
-  } catch {
-    return undefined;
-  }
-})();
-
 export async function generateMetadata(): Promise<Metadata> {
   const store = await loadStoreInfo();
   const name = store?.name || FALLBACK_TITLE;
   return {
-    metadataBase,
+    // Makes relative image and canonical URLs absolute for link previews.
+    metadataBase: SITE_URL,
     // Product pages set their own title: "Product | Store".
     title: { default: name, template: `%s | ${name}` },
     description: store?.description || undefined,

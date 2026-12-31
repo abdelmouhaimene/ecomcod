@@ -5,8 +5,8 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { isReservedLandingSlug, type PublicLandingPage } from '@repo/types';
-import { Repository } from 'typeorm';
+import { isReservedLandingSlug, type PublicLandingLink, type PublicLandingPage } from '@repo/types';
+import { IsNull, Not, Repository } from 'typeorm';
 import { Offer } from '../offers/entities/offer.entity.js';
 import { Product } from '../products/entities/product.entity.js';
 import { LandingPageDto } from './dto/landing-page.dto.js';
@@ -61,6 +61,18 @@ export class LandingPagesService {
         const targetId = page?.targetType === 'PRODUCT' ? page.productId : page?.offerId;
         if (!page || !targetId) throw new NotFoundException('Landing page not found');
         return this.toPublic(page);
+    }
+
+    /** Addresses of every page `findPublished` would serve, for the sitemap. */
+    async listPublished(): Promise<PublicLandingLink<Date>[]> {
+        const pages = await this.pages.find({
+            where: [
+                { isActive: true, targetType: 'PRODUCT', productId: Not(IsNull()) },
+                { isActive: true, targetType: 'OFFER', offerId: Not(IsNull()) },
+            ],
+            order: { createdAt: 'DESC' },
+        });
+        return pages.map(({ slug, updatedAt }) => ({ slug, updatedAt }));
     }
 
     async create(dto: LandingPageDto): Promise<PublicLandingPageWithDates> {

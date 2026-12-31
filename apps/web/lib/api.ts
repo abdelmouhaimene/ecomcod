@@ -3,6 +3,7 @@ import type {
   ApiErrorResponse,
   CreateCommentPayload,
   GalleryState,
+  PublicLandingLink,
   PublicLandingPage,
   OrderPayload,
   PublicFaqItem,
@@ -133,7 +134,8 @@ export const catalogApi = {
   listCategories: () => apiFetch<PublicCategory[]>('/v1/categories'),
   getProduct: (id: string) =>
     apiFetch<PublicProduct>(`/v1/products/${encodeURIComponent(id)}`),
-  listActiveOffers: () => apiFetch<PublicOffer[]>('/v1/offers/active'),
+  listActiveOffers: (options?: Pick<ApiFetchOptions, 'cache'>) =>
+    apiFetch<PublicOffer[]>('/v1/offers/active', options),
   getOffer: (id: string) =>
     apiFetch<PublicOffer>(`/v1/offers/${encodeURIComponent(id)}`),
   listComments: () => apiFetch<PublicComment[]>('/v1/comments'),
@@ -145,6 +147,8 @@ export const catalogApi = {
   /** Published landing page at `storeURL/<slug>`; 404 when unknown or hidden. */
   getLandingPage: (slug: string) =>
     apiFetch<PublicLandingPage>(`/v1/landing-pages/${encodeURIComponent(slug)}`),
+  /** Every published landing page address, for the sitemap. */
+  listLandingPages: () => apiFetch<PublicLandingLink[]>('/v1/landing-pages'),
   createComment: (payload: CreateCommentPayload) =>
     apiFetch<PublicComment>('/v1/comments', { method: 'POST', body: payload }),
   listFamilies: () => apiFetch<PublicFamily[]>('/v1/families'),

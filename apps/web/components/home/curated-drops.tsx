@@ -299,13 +299,18 @@ function OfferCard({
   );
 }
 
-export function CuratedDrops() {
+export function CuratedDrops({
+  initial,
+}: {
+  /** Active offers and their products from the server; null when it could not load them. */
+  initial: { offers: PublicOffer[]; products: PublicProduct[] } | null;
+}) {
   const t = useTranslations('home');
   const tCommon = useTranslations('common');
   const locale = useLocale();
-  const [offers, setOffers] = React.useState<PublicOffer[]>([]);
-  const [products, setProducts] = React.useState<PublicProduct[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const [offers, setOffers] = React.useState<PublicOffer[]>(initial?.offers ?? []);
+  const [products, setProducts] = React.useState<PublicProduct[]>(initial?.products ?? []);
+  const [loading, setLoading] = React.useState(initial === null);
   const [activeIndex, setActiveIndex] = React.useState(0);
   const scrollRef = React.useRef<HTMLDivElement>(null);
 
@@ -351,6 +356,7 @@ export function CuratedDrops() {
   }, [cardPosition]);
 
   React.useEffect(() => {
+    if (initial) return;
     let cancelled = false;
     void (async () => {
       // Only the products the active offers use, never the whole catalog.
@@ -367,7 +373,7 @@ export function CuratedDrops() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initial]);
 
   const cards = React.useMemo<OfferCardData[]>(() => {
     const byId = new Map(products.map((product) => [product.id, product]));

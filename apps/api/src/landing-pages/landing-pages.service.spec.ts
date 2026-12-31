@@ -105,6 +105,14 @@ describe('LandingPagesService', () => {
         await expect(service.findPublished('buytshirt')).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    it('lists only the address and date of published pages', async () => {
+        await expect(service.listPublished()).resolves.toEqual([
+            { slug: 'buytshirt', updatedAt: dates.updatedAt },
+        ]);
+        const { where } = pages.find.mock.calls[0]![0] as { where: Array<{ isActive: boolean }> };
+        expect(where.every((condition) => condition.isActive)).toBe(true);
+    });
+
     it('updates an existing page and reports missing ones', async () => {
         const updated = await service.update('page-1', dto({ title: 'New title', images: ['/uploads/c.jpg'] }));
         expect(updated).toMatchObject({ title: 'New title', images: ['/uploads/c.jpg'] });

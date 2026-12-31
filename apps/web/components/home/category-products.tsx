@@ -8,15 +8,27 @@ import { ProductCard } from '../catalog/product-card';
 import { catalogApi } from '../../lib/api';
 
 /** First nine catalog products, optionally narrowed to the selected category. */
-export function CategoryProducts({ selectedCategory }: { selectedCategory: string }) {
+export function CategoryProducts({
+  selectedCategory,
+  initialProducts,
+}: {
+  selectedCategory: string;
+  /** Unfiltered products from the server; null when it could not load them. */
+  initialProducts: PublicProduct[] | null;
+}) {
   const t = useTranslations('home');
-  const [products, setProducts] = React.useState<PublicProduct[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const [products, setProducts] = React.useState<PublicProduct[]>(initialProducts ?? []);
+  const [loading, setLoading] = React.useState(initialProducts === null);
 
   const categoryId =
     selectedCategory && selectedCategory !== 'all' ? selectedCategory : undefined;
 
   React.useEffect(() => {
+    if (!categoryId && initialProducts) {
+      setProducts(initialProducts);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setProducts([]);
     setLoading(true);
@@ -35,7 +47,7 @@ export function CategoryProducts({ selectedCategory }: { selectedCategory: strin
     return () => {
       cancelled = true;
     };
-  }, [categoryId]);
+  }, [categoryId, initialProducts]);
 
   return (
     <div>

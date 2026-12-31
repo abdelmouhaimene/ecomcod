@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { cache, Suspense } from 'react';
 import { findProduct, getAvailableSkus, getPrimaryImageUrl } from '../../../lib/catalog';
+import { JsonLd } from '../../../components/json-ld';
+import { absoluteUrl } from '../../../lib/site';
 import ProductDetails, { ProductDetailsSkeleton } from './product-details';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -45,7 +47,10 @@ export default async function ProductDetailsPage({ params }: Props) {
         name: product.name,
         sku: product.ref || undefined,
         description: summary(product.description) ?? summary(product.subtitle),
-        image: product.images.map((image) => getPrimaryImageUrl({ ...product, images: [image] })).filter(Boolean),
+        image: product.images
+          .map((image) => getPrimaryImageUrl({ ...product, images: [image] }))
+          .filter(Boolean)
+          .map(absoluteUrl),
         offers: {
           '@type': 'Offer',
           price: product.price,
@@ -58,13 +63,7 @@ export default async function ProductDetailsPage({ params }: Props) {
 
   return (
     <>
-      {jsonLd ? (
-        <script
-          type="application/ld+json"
-          // `<` is escaped so product text can never close the script tag.
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
-        />
-      ) : null}
+      {jsonLd ? <JsonLd data={jsonLd} /> : null}
       <Suspense fallback={<ProductDetailsSkeleton />}>
         <ProductDetails />
       </Suspense>

@@ -10,18 +10,22 @@ import { resolveMediaUrl } from '../../lib/catalog';
 export function CuratedCategories({
   selectedCategory,
   onSelectCategory,
+  initialCategories,
   children,
 }: {
   selectedCategory: string;
   onSelectCategory: (id: string) => void;
+  /** Categories from the server; null when it could not load them. */
+  initialCategories: PublicCategory[] | null;
   /** Product grid filtered by the selected category icon. */
   children?: React.ReactNode;
 }) {
   const t = useTranslations('home');
-  const [categories, setCategories] = React.useState<PublicCategory[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const [categories, setCategories] = React.useState<PublicCategory[]>(initialCategories ?? []);
+  const [loading, setLoading] = React.useState(initialCategories === null);
 
   React.useEffect(() => {
+    if (initialCategories) return;
     let cancelled = false;
     void catalogApi
       .listCategories()
@@ -38,7 +42,7 @@ export function CuratedCategories({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialCategories]);
 
   return (
     <section id="categories" className="w-full px-margin max-w-7xl mx-auto">

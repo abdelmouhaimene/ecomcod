@@ -51,6 +51,9 @@ export interface PublicLandingPage<TDate = string> {
     updatedAt: TDate;
 }
 
+/** One published landing page, as listed for the storefront sitemap. */
+export type PublicLandingLink<TDate = string> = Pick<PublicLandingPage<TDate>, 'slug' | 'updatedAt'>;
+
 export interface LandingPagePayload {
     slug: string;
     title: string;
