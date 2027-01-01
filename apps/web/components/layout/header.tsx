@@ -34,7 +34,7 @@ export function Header({ currentLocale = 'en' }: { currentLocale?: string }) {
 
   return (
     <>
-      <header className="docked full-width top-0 sticky z-50 bg-surface/85 dark:bg-inverse-surface/85 backdrop-blur-md shadow-sm border-b border-outline-variant/30 transition-all duration-200">
+      <header className="docked full-width top-0 sticky z-50 bg-surface/85 backdrop-blur-md shadow-sm border-b border-outline-variant/30 transition-all duration-200">
         {/* Top Utility & Brand Strip */}
         <div className="flex items-center justify-between gap-2 px-margin py-space-sm max-w-7xl mx-auto w-full">
           {/* Leading: Menu Icon */}
@@ -53,7 +53,7 @@ export function Header({ currentLocale = 'en' }: { currentLocale?: string }) {
           <div className="flex min-w-0 flex-1 flex-col items-center">
             <Link
               href="/"
-              className="flex max-w-full items-center font-label-caps text-label-caps tracking-widest text-primary dark:text-inverse-primary uppercase font-bold hover:opacity-90 transition-opacity"
+              className="flex max-w-full items-center font-label-caps text-label-caps tracking-widest text-primary uppercase font-bold hover:opacity-90 transition-opacity"
             >
               {brandImage ? (
                 <img
@@ -137,7 +137,7 @@ export function Header({ currentLocale = 'en' }: { currentLocale?: string }) {
             className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
             onClick={() => setMenuOpen(false)}
           />
-          <div className="relative z-10 w-80 max-w-[85vw] bg-surface-container-lowest dark:bg-inverse-surface border-r border-outline-variant/30 h-full p-6 flex flex-col justify-between shadow-2xl animate-in slide-in-from-left duration-200">
+          <div className="relative z-10 w-80 max-w-[85vw] bg-surface-container-lowest border-r border-outline-variant/30 h-full p-6 flex flex-col justify-between shadow-2xl animate-in slide-in-from-left duration-200">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-outline-variant/20 mb-6">
                 <div>

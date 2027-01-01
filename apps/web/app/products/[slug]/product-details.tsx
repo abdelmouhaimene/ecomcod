@@ -728,7 +728,7 @@ export default function ProductDetails({ slug: slugProp }: ProductDetailsProps =
         </section>
       )}
 
-      <aside className="fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 dark:bg-inverse-surface/95 backdrop-blur-md border-t border-outline-variant/30 py-3 px-margin shadow-2xl">
+      <aside className="fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/30 py-3 px-margin shadow-2xl">
         <div className="max-w-md md:max-w-4xl mx-auto flex items-center gap-3">
           <button
             onClick={handleAddToBag}

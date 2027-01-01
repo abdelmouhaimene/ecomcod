@@ -765,7 +765,7 @@ export function CheckoutView({ mode }: { mode: CheckoutMode }) {
         </section>
       </main>
 
-      <aside className="fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 dark:bg-inverse-surface/95 backdrop-blur-md border-t border-outline-variant/30 py-3.5 px-margin shadow-2xl">
+      <aside className="fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/30 py-3.5 px-margin shadow-2xl">
         <div className="max-w-md mx-auto flex items-center justify-between gap-4">
           <div>
             <span className="font-label-caps text-[10px] text-outline uppercase block">

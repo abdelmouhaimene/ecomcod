@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+/*
+ * The theme is the `.dark` class that next-themes puts on <html>, not the
+ * phone's own setting. Without this line, `dark:` utilities follow the phone
+ * and mix with the colors below when the two differ.
+ * The colors below already change with the theme: `bg-surface` and the like
+ * need no `dark:` counterpart.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* `only` stops phone browsers from darkening the light theme themselves. */
+html {
+  color-scheme: only light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
 :root {
   --color-surface-dim: #cfdaf2;
   --color-tertiary-container: #c5a129;
