@@ -121,7 +121,7 @@ export default function OrderConfirmation() {
 
   return (
     <div className="bg-background text-on-surface antialiased min-h-screen flex flex-col font-body-md text-body-md pb-16">
-      <header className="docked full-width top-0 sticky z-50 bg-surface/85 dark:bg-inverse-surface/90 backdrop-blur-md border-b border-outline-variant/30 shadow-sm">
+      <header className="docked full-width top-0 sticky z-50 bg-surface/85 backdrop-blur-md border-b border-outline-variant/30 shadow-sm">
         <div className="flex items-center justify-between px-margin py-space-sm max-w-lg mx-auto w-full">
           <Link
             href="/"

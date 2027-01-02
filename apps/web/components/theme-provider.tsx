@@ -7,5 +7,10 @@ export function ThemeProvider({
   children,
   ...props
 }: React.ComponentProps<typeof NextThemesProvider>) {
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+  // globals.css sets `color-scheme`; an inline one would override it.
+  return (
+    <NextThemesProvider enableColorScheme={false} {...props}>
+      {children}
+    </NextThemesProvider>
+  );
 }

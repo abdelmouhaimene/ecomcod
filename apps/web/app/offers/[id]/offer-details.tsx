@@ -730,7 +730,7 @@ export default function OfferDetails({ id: idProp }: OfferDetailsProps = {}) {
         </section>
       </main>
 
-      <aside className="fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 dark:bg-inverse-surface/95 backdrop-blur-md border-t border-outline-variant/30 py-3 px-margin shadow-2xl">
+      <aside className="fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/30 py-3 px-margin shadow-2xl">
         <div className="max-w-5xl mx-auto flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <span className="block font-label-caps text-[9px] text-outline uppercase tracking-wider">

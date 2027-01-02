@@ -15,11 +15,11 @@ export function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="w-full bg-surface-container-low dark:bg-inverse-surface border-t border-outline-variant/30 mt-8 pt-8 pb-16">
+    <footer className="w-full bg-surface-container-low border-t border-outline-variant/30 mt-8 pt-8 pb-16">
       <div className="w-full px-margin max-w-7xl mx-auto flex flex-col space-y-6">
         <section
           id="store-info"
-          className="grid gap-5 rounded-xl bg-surface-container-lowest dark:bg-on-surface/10 border border-outline-variant/30 p-5 md:grid-cols-3 scroll-mt-24"
+          className="grid gap-5 rounded-xl bg-surface-container-lowest border border-outline-variant/30 p-5 md:grid-cols-3 scroll-mt-24"
         >
           {/* Store details and links, managed from the dashboard */}
           <div className="md:col-span-2 flex flex-col space-y-5">
@@ -28,11 +28,11 @@ export function Footer() {
                 <img loading="lazy" decoding="async"
                   src={resolveMediaUrl(store.logo)}
                   alt={store.name}
-                  className="h-14 w-14 shrink-0 rounded-lg border border-outline-variant/40 bg-surface-container-lowest object-contain p-1.5"
+                  className="h-14 w-14 shrink-0 rounded-lg border border-outline-variant/40 bg-surface-container-lowest dark:bg-inverse-surface object-contain p-1.5"
                 />
               ) : null}
               <div className="min-w-0">
-                <span className="font-label-caps text-label-caps text-primary dark:text-inverse-primary tracking-widest font-bold">
+                <span className="font-label-caps text-label-caps text-primary tracking-widest font-bold">
                   {store?.name || tCommon('brandName')}
                 </span>
                 {store?.description ? (
@@ -95,19 +95,19 @@ export function Footer() {
             <div className="border-t border-outline-variant/30 pt-4">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-2.5 gap-x-4">
                 <Link
-                  className="font-body-sm text-body-sm text-on-surface-variant dark:text-secondary-fixed-dim hover:text-primary transition-colors duration-150"
+                  className="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors duration-150"
                   href="/policy"
                 >
                   {t('links.policy')}
                 </Link>
                 <Link
-                  className="font-body-sm text-body-sm text-on-surface-variant dark:text-secondary-fixed-dim hover:text-primary transition-colors duration-150"
+                  className="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors duration-150"
                   href="/faq"
                 >
                   {t('links.faq')}
                 </Link>
                 <a
-                  className="font-body-sm text-body-sm text-on-surface-variant dark:text-secondary-fixed-dim hover:text-primary transition-colors duration-150"
+                  className="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors duration-150"
                   href="#"
                 >
                   {t('links.shippingReturn')}
