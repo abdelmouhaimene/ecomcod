@@ -59,7 +59,7 @@ export function Header({ currentLocale = 'en' }: { currentLocale?: string }) {
                 <img
                   src={resolveMediaUrl(brandImage)}
                   alt={storeName}
-                  className={`${brand === 'both' ? 'max-h-8' : 'max-h-10'} max-w-full sm:max-w-[180px] object-contain`}
+                  className={`${brand === 'both' ? 'max-h-8' : 'max-h-10'} max-w-full sm:max-w-[180px] object-contain dark:rounded-lg dark:bg-inverse-surface dark:px-2 dark:py-1`}
                 />
               ) : (
                 <span>{storeName}</span>

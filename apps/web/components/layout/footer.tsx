@@ -28,7 +28,7 @@ export function Footer() {
                 <img loading="lazy" decoding="async"
                   src={resolveMediaUrl(store.logo)}
                   alt={store.name}
-                  className="h-14 w-14 shrink-0 rounded-lg border border-outline-variant/40 bg-surface-container-lowest object-contain p-1.5"
+                  className="h-14 w-14 shrink-0 rounded-lg border border-outline-variant/40 bg-surface-container-lowest dark:bg-inverse-surface object-contain p-1.5"
                 />
               ) : null}
               <div className="min-w-0">

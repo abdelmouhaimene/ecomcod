@@ -6,6 +6,8 @@
  * and mix with the colors below when the two differ.
  * The colors below already change with the theme: `bg-surface` and the like
  * need no `dark:` counterpart.
+ * Uploaded logos and icons do: `dark:bg-inverse-surface` keeps dark artwork
+ * on a transparent background visible.
  */
 @custom-variant dark (&:where(.dark, .dark *));
 

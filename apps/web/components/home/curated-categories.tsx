@@ -87,7 +87,7 @@ export function CuratedCategories({
                   <div
                     className={`w-full h-full rounded-full flex items-center justify-center overflow-hidden transition-colors ${
                       isActive ? 'bg-surface' : 'bg-surface-container-low/70'
-                    }`}
+                    } ${iconUrl ? 'dark:bg-inverse-surface' : ''}`}
                   >
                     {iconUrl ? (
                       <img loading="lazy" decoding="async"
